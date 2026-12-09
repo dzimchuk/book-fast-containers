@@ -237,6 +237,7 @@ jobs:
             cp "$found" ".infrastructure/migrations/$script"
           done
           cp .infrastructure/sql/OpenIddictClients.sql .infrastructure/migrations/OpenIddictClients.sql
+          cp .infrastructure/sql/WebSessions.sql .infrastructure/migrations/WebSessions.sql
           ls -l .infrastructure/migrations
 
       - name: Log in to GHCR

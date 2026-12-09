@@ -30,6 +30,8 @@ namespace BookFast.Search.Tests.Search
 
         public void RigEmbedding(Func<string, bool> matches, float[] vector) => EmbeddingGenerator.Rig(matches, vector);
 
+        public void SlowEmbedding(Func<string, bool> matches, TimeSpan delay) => EmbeddingGenerator.Slow(matches, delay);
+
         public int EmbedCallCount(Func<string, bool> matches) => EmbeddingGenerator.Calls.Count(matches);
 
         public ValueTask InitializeAsync()
@@ -75,10 +77,7 @@ namespace BookFast.Search.Tests.Search
         }
 
         /// <summary>Publishes Booking's <see cref="AccommodationBookableChanged"/> - the signal Search joins
-        /// on <c>AccommodationId</c> to source the displayed price and gate result inclusion. Waits for the
-        /// accommodation to already exist in the index first: PropertyManagement's and Booking's events are
-        /// independent producers consumed concurrently, and a bare publish right after seeding the
-        /// accommodation can otherwise race the two consumers into a lost update on the same record.</summary>
+        /// on <c>AccommodationId</c> to source the displayed price and gate result inclusion.</summary>
         public async Task PublishBookableAsync(
             Guid accommodationId,
             bool bookable = true,
@@ -86,8 +85,6 @@ namespace BookFast.Search.Tests.Search
             DateTimeOffset? occurredAt = null,
             CancellationToken cancellationToken = default)
         {
-            await WaitForAccommodationRecordAsync(accommodationId, r => r is not null);
-
             await PublishAsync(new AccommodationBookableChanged
             {
                 AccommodationId = accommodationId,

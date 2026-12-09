@@ -20,6 +20,7 @@ namespace BookFast.Search.Tests
     public class TestEmbeddingGenerator(IEmbeddingGenerator<string, Embedding<float>> inner = null) : IEmbeddingGenerator<string, Embedding<float>>
     {
         private readonly List<(Func<string, bool> Matches, float[] Vector)> rigs = [];
+        private readonly List<(Func<string, bool> Matches, TimeSpan Delay)> delays = [];
 
         /// <summary>Every text passed to <see cref="GenerateAsync"/>, for test assertions (e.g. "was this
         /// record re-embedded?").</summary>
@@ -31,10 +32,14 @@ namespace BookFast.Search.Tests
         /// <summary>Forces any text matching <paramref name="matches"/> to embed to <paramref name="vector"/>.</summary>
         public void Rig(Func<string, bool> matches, float[] vector) => rigs.Add((matches, vector));
 
+        /// <summary>Makes embedding any text matching <paramref name="matches"/> take <paramref name="delay"/> longer, to widen a race window.</summary>
+        public void Slow(Func<string, bool> matches, TimeSpan delay) => delays.Add((matches, delay));
+
         /// <summary>Clears all rigging and the call log. Called between tests.</summary>
         public void Reset()
         {
             rigs.Clear();
+            delays.Clear();
             Calls.Clear();
         }
 
@@ -62,6 +67,14 @@ namespace BookFast.Search.Tests
 
         private async Task<float[]> ResolveAsync(string text, EmbeddingGenerationOptions options, CancellationToken cancellationToken)
         {
+            foreach (var (matches, delay) in delays)
+            {
+                if (matches(text))
+                {
+                    await Task.Delay(delay, cancellationToken);
+                }
+            }
+
             foreach (var (matches, vector) in rigs)
             {
                 if (matches(text))

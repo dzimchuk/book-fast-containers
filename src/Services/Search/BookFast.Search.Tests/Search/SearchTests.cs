@@ -974,6 +974,64 @@ namespace BookFast.Search.Tests.Search
         }
 
         [Fact]
+        public async Task AccommodationBookableChanged_ArrivingWhileTheCreatedEventIsBeingIndexed_IsNotLost()
+        {
+            var keyword = Keyword();
+            var accommodationId = Guid.NewGuid();
+
+            fixture.SlowEmbedding(text => text.Contains(keyword), TimeSpan.FromSeconds(1));
+
+            await fixture.PublishAsync(new AccommodationCreatedEvent
+            {
+                AccommodationId = accommodationId,
+                TenantId = "tenant-1",
+                PropertyId = Guid.NewGuid(),
+                Name = $"{keyword} Suite",
+                Bedrooms = 1,
+                Images = [],
+                Quantity = 1,
+                PriceRange = new PriceRange(new Money(100m, "USD"), new Money(150m, "USD")),
+                Facilities = [],
+            }, TestContext.Current.CancellationToken);
+
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+
+            await fixture.PublishAsync(new AccommodationBookableChanged
+            {
+                AccommodationId = accommodationId,
+                Bookable = true,
+                Rate = new Money(100m, "USD"),
+                OccurredAt = DateTimeOffset.UtcNow,
+            }, TestContext.Current.CancellationToken);
+
+            var result = await WaitForAsync($"query={keyword}", r => r.Records.Any(x => x.AccommodationId == accommodationId));
+
+            Assert.Contains(result.Records, r => r.AccommodationId == accommodationId);
+        }
+
+        [Fact]
+        public async Task ManyAccommodations_CreatedAndBookableArrivingTogether_NoneLoseEitherPart()
+        {
+            var keyword = Keyword();
+            fixture.SlowEmbedding(text => text.Contains(keyword), TimeSpan.FromMilliseconds(300));
+
+            var ids = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToList();
+
+            await Task.WhenAll(ids.SelectMany(id => new[]
+            {
+                PublishAccommodationCreatedAsync(id, Guid.NewGuid(), name: $"{keyword} Suite"),
+                fixture.PublishBookableAsync(id, cancellationToken: TestContext.Current.CancellationToken),
+            }));
+
+            foreach (var id in ids)
+            {
+                var record = await fixture.WaitForAccommodationRecordAsync(id, r => r is { Active: true, Bookable: true });
+
+                Assert.Equal($"{keyword} Suite", record.Name);
+            }
+        }
+
+        [Fact]
         public async Task AccommodationBookableChanged_ShowsBookingRateInPlaceOfPropertyManagementPriceRangeMin()
         {
             var keyword = Keyword();

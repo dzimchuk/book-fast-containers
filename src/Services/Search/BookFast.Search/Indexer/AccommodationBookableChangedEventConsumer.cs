@@ -1,16 +1,21 @@
 using BookFast.Booking.Integration;
-using BookFast.Search.Store;
 using MassTransit;
 
 namespace BookFast.Search.Indexer
 {
-    internal class AccommodationBookableChangedEventConsumer(AccommodationIndex index) : IConsumer<AccommodationBookableChanged>
+    internal class AccommodationBookableChangedEventConsumer : IConsumer<AccommodationBookableChanged>
     {
         public Task Consume(ConsumeContext<AccommodationBookableChanged> context)
         {
             var message = context.Message;
 
-            return index.ApplyBookableChangedAsync(message.AccommodationId, message.Bookable, message.Rate, message.OccurredAt, context.CancellationToken);
+            return context.SendIndexCommandAsync(new ApplyBookableChange
+            {
+                AccommodationId = message.AccommodationId,
+                Bookable = message.Bookable,
+                Rate = message.Rate,
+                OccurredAt = message.OccurredAt,
+            });
         }
     }
 }

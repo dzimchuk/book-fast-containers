@@ -108,38 +108,45 @@ namespace BookFast.Search.Store
             await collection.UpsertAsync(record, cancellationToken);
         }
 
-        public async Task ReindexPropertyAsync(Guid propertyId, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<Guid>> GetAccommodationIdsAsync(Guid propertyId, CancellationToken cancellationToken = default)
         {
-            var property = await propertyCollection.GetAsync(propertyId, cancellationToken: cancellationToken);
+            var propertyIdText = propertyId.ToString();
+
+            return await collection
+                .GetAsync(r => r.PropertyId == propertyIdText, top: 1000, cancellationToken: cancellationToken)
+                .Select(r => r.AccommodationId)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task ReindexAccommodationAsync(Guid accommodationId, CancellationToken cancellationToken = default)
+        {
+            var accommodation = await collection.GetAsync(
+                accommodationId,
+                new RecordRetrievalOptions { IncludeVectors = true },
+                cancellationToken);
+
+            if (accommodation is null)
+            {
+                return;
+            }
+
+            var property = await propertyCollection.GetAsync(Guid.Parse(accommodation.PropertyId), cancellationToken: cancellationToken);
 
             if (property is null)
             {
                 return;
             }
 
-            var propertyIdText = propertyId.ToString();
-
-            var accommodations = await collection
-                .GetAsync(
-                    r => r.PropertyId == propertyIdText,
-                    top: 1000,
-                    new FilteredRecordRetrievalOptions<AccommodationIndexRecord> { IncludeVectors = true },
-                    cancellationToken)
-                .ToListAsync(cancellationToken);
-
-            foreach (var accommodation in accommodations)
+            if (accommodation.PropertyOccurredAt is { } propertyOccurredAt && propertyOccurredAt >= property.OccurredAt)
             {
-                if (accommodation.PropertyOccurredAt is { } propertyOccurredAt && propertyOccurredAt >= property.OccurredAt)
-                {
-                    continue;
-                }
-
-                Denormalize(accommodation, property, accommodation);
-
-                await ApplySearchTextAndEmbeddingAsync(accommodation, accommodation, cancellationToken);
-
-                await collection.UpsertAsync(accommodation, cancellationToken);
+                return;
             }
+
+            Denormalize(accommodation, property, accommodation);
+
+            await ApplySearchTextAndEmbeddingAsync(accommodation, accommodation, cancellationToken);
+
+            await collection.UpsertAsync(accommodation, cancellationToken);
         }
 
         public async Task PurgeAsync(DateTimeOffset olderThan, CancellationToken cancellationToken = default)

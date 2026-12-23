@@ -1,0 +1,16 @@
+<div class="bf-empty" role="status">
+    @if (Icon is not null)
+    {
+        <FluentIcon Value="Icon" Color="Color.Primary" />
+    }
+    <h2>@Title</h2>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public Icon? Icon { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

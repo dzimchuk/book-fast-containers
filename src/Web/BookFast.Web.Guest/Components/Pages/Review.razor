@@ -1,0 +1,285 @@
+@page "/book"
+@attribute [Authorize(Policy = GuestAuthentication.PolicyName)]
+@rendermode InteractiveServer
+@using System.Globalization
+@using BookFast.Web.Guest.Booking
+@inject SearchClient SearchClient
+@inject BookingClient Booking
+@inject NavigationManager Navigation
+
+@if (Accommodation is { } accommodation)
+{
+    <PageTitle>Review your stay — BookFast</PageTitle>
+
+    <div class="bf-strip">
+        <div class="bf-container">
+            <a href="@GuestRoutes.Home">Home</a> › <a href="@GuestRoutes.Search">Search</a> ›
+            <a href="@GuestRoutes.AccommodationDetail(accommodation.AccommodationId)">@accommodation.Name</a> › <span>Review</span>
+        </div>
+    </div>
+
+    <div class="bf-container gst-review">
+        <section class="gst-review-main">
+            <h1>Review your stay</h1>
+
+            <article class="gst-review-stay">
+                <h2>@accommodation.Name</h2>
+                <p class="bf-muted">@Where(accommodation)</p>
+            </article>
+
+            <form class="gst-review-form" aria-label="Your stay" @onsubmit:preventDefault>
+                <div class="bf-field">
+                    <label for="review-check-in">Check-in</label>
+                    <input id="review-check-in" class="bf-input" type="date" @bind="CheckIn" @bind:after="ClearReserveProblem" />
+                </div>
+                <div class="bf-field">
+                    <label for="review-check-out">Check-out</label>
+                    <input id="review-check-out" class="bf-input" type="date" min="@MinCheckOut" @bind="CheckOut" @bind:after="ClearReserveProblem" />
+                </div>
+                <div class="bf-field">
+                    <label for="review-units">Units</label>
+                    <input id="review-units" class="bf-input" type="number" min="1" step="1" @bind="Units" @bind:after="ClearReserveProblem" />
+                </div>
+            </form>
+
+            @if (stay.Problems.Count > 0)
+            {
+                <ul class="gst-review-errors" role="alert">
+                    @foreach (var problem in stay.Problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+
+            @if (reserveProblem is not null)
+            {
+                <p id="review-reserve-error" class="gst-review-errors" role="alert">@reserveProblem</p>
+            }
+
+            <button id="review-reserve" type="button" class="bf-btn bf-btn--primary" disabled="@(!stay.IsValid || reserving)" @onclick="ReserveAsync">
+                Reserve
+            </button>
+            <p class="bf-muted">Reserving holds the stay for you while you pay. You aren't charged yet.</p>
+        </section>
+
+        <aside class="gst-review-summary" aria-label="Price summary">
+            <h2>Price summary</h2>
+            <dl>
+                @if (stay.IsValid)
+                {
+                    <dt>Stay</dt>
+                    <dd>@Date(stay.CheckIn!.Value) – @Date(stay.CheckOut!.Value)</dd>
+                    <dt>Nights</dt>
+                    <dd>@stay.Nights</dd>
+                    <dt>Units</dt>
+                    <dd>@stay.Units</dd>
+                }
+                @if (accommodation.Price is { } price)
+                {
+                    <dt>Nightly price</dt>
+                    <dd>@Display.Money(price)</dd>
+                    @if (stay.EstimatedTotal(price) is { } total)
+                    {
+                        <div class="gst-review-total">
+                            <dt>Estimated total</dt>
+                            <dd>@Display.Money(total)</dd>
+                        </div>
+                    }
+                }
+            </dl>
+            <p class="bf-muted">The total is an estimate: the price is confirmed when you reserve.</p>
+        </aside>
+    </div>
+}
+else if (unavailable)
+{
+    <PageTitle>Stay temporarily unavailable — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="This stay is temporarily unavailable" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+            <p>We couldn't load it right now. Please try again in a moment.</p>
+            <a class="bf-btn bf-btn--primary" href="@(new Uri(Navigation.Uri).PathAndQuery)">Try again</a>
+        </EmptyState>
+    </div>
+}
+else if (notFound)
+{
+    <PageTitle>Stay not found — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="We couldn't find that stay" Icon="@(new Icons.Regular.Size48.Search())">
+            <p>It doesn't exist, or it can't be booked right now.</p>
+            <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Browse stays</a>
+        </EmptyState>
+    </div>
+}
+
+@code {
+    // What the Guest chose, as the Book form sent it. Kept as text: a hand-edited URL must not break the page.
+    [SupplyParameterFromQuery(Name = "accommodation")] private string? AccommodationQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "checkIn")] private string? CheckInQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "checkOut")] private string? CheckOutQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "units")] private string? UnitsQuery { get; set; }
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // These survive the hand-over from prerendering to the circuit and a paused circuit, so neither asks Search again
+    // nor forgets what the Guest has changed since.
+    [PersistentState] public SearchResultItem? Accommodation { get; set; }
+
+    [PersistentState] public DateOnly? CheckIn { get; set; }
+
+    [PersistentState] public DateOnly? CheckOut { get; set; }
+
+    [PersistentState] public int? Units { get; set; }
+
+    private bool unavailable, notFound, reserving;
+
+    private string? reserveProblem;
+
+    private StayChoice stay => new(CheckIn, CheckOut, Units);
+
+    private void ClearReserveProblem() => reserveProblem = null;
+
+    // There is no availability check before this: Booking decides, and a rejection is shown beside the dates.
+    private async Task ReserveAsync()
+    {
+        if (reserving || !stay.IsValid || Accommodation is null)
+        {
+            return;
+        }
+
+        reserving = true;
+        reserveProblem = null;
+
+        try
+        {
+            var result = await Booking.ReserveAsync(Accommodation.AccommodationId, CheckIn!.Value, CheckOut!.Value, Units!.Value);
+            if (result.IsSuccess)
+            {
+                Navigation.NavigateTo(GuestRoutes.Reservation(result.Value.Id));
+                return;
+            }
+
+            if (result.Error.RequiresSignIn())
+            {
+                Navigation.NavigateTo(GuestRoutes.SignIn(new Uri(Navigation.Uri).PathAndQuery), forceLoad: true);
+                return;
+            }
+
+            reserveProblem = result.Error.Code switch
+            {
+                BookingErrors.InsufficientAvailability => "This stay isn't available for those dates. Choose other dates or fewer units.",
+                BookingErrors.AccommodationNotBookable => "This stay is no longer available.",
+                _ => result.Error is BookingProblem problem ? problem.Detail ?? "We couldn't reserve this stay. Check the dates and units and try again."
+                    : "We couldn't reach Booking just now. Please try again in a moment.",
+            };
+        }
+        finally
+        {
+            reserving = false;
+        }
+    }
+
+    private string? MinCheckOut => CheckIn?.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        CheckIn ??= ParseDate(CheckInQuery);
+        CheckOut ??= ParseDate(CheckOutQuery);
+        Units ??= UnitsQuery is null ? 1 : int.TryParse(UnitsQuery, NumberStyles.None, CultureInfo.InvariantCulture, out var units) ? units : null;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        unavailable = false;
+        notFound = false;
+
+        if (!Guid.TryParse(AccommodationQuery, out var id))
+        {
+            Accommodation = null;
+            NotFound();
+            return;
+        }
+
+        if (Accommodation?.AccommodationId == id)
+        {
+            return;
+        }
+
+        var result = await SearchClient.GetAsync(id);
+        Accommodation = result.IsSuccess ? result.Value : null;
+        if (result.IsFailure)
+        {
+            unavailable = true;
+            SetStatus(result.Error.StatusCode());
+            return;
+        }
+
+        if (Accommodation is null)
+        {
+            NotFound();
+        }
+    }
+
+    private void NotFound()
+    {
+        notFound = true;
+        SetStatus(StatusCodes.Status404NotFound);
+    }
+
+    // Only while the page is being prerendered is there a response to set a status on.
+    private void SetStatus(int statusCode)
+    {
+        if (HttpContext is not null && !HttpContext.Response.HasStarted)
+        {
+            HttpContext.Response.StatusCode = statusCode;
+        }
+    }
+
+    private static string Where(SearchResultItem accommodation) =>
+        string.Join(", ", new[] { accommodation.PropertyName, accommodation.City, accommodation.Country }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    private static DateOnly? ParseDate(string? text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    private static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    private readonly record struct StayChoice(DateOnly? CheckIn, DateOnly? CheckOut, int? Units)
+    {
+        public IReadOnlyList<string> Problems
+        {
+            get
+            {
+                var problems = new List<string>();
+
+                if (CheckIn is null || CheckOut is null)
+                {
+                    problems.Add("Choose a check-in and a check-out date.");
+                }
+                else if (CheckOut <= CheckIn)
+                {
+                    problems.Add("Check-out must be after check-in.");
+                }
+
+                if (Units is null or < 1)
+                {
+                    problems.Add("Units must be a whole number of at least 1.");
+                }
+
+                return problems;
+            }
+        }
+
+        public bool IsValid => Problems.Count == 0;
+
+        public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut && checkOut > checkIn
+            ? checkOut.DayNumber - checkIn.DayNumber
+            : 0;
+
+        public Money? EstimatedTotal(Money nightlyPrice) =>
+            IsValid ? new Money(nightlyPrice.Amount * Nights * Units!.Value, nightlyPrice.Currency) : null;
+    }
+}

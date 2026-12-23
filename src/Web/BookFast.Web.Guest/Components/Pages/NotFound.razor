@@ -1,0 +1,11 @@
+@page "/not-found"
+@layout MainLayout
+
+<PageTitle>Page not found — BookFast</PageTitle>
+
+<div class="bf-container gst-page-pad">
+    <EmptyState Title="We couldn't find that page" Icon="@(new Icons.Regular.Size48.Search())">
+        <p>The page you're looking for doesn't exist or has moved.</p>
+        <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Browse stays</a>
+    </EmptyState>
+</div>

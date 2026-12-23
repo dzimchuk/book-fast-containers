@@ -1,0 +1,71 @@
+@using Microsoft.AspNetCore.WebUtilities
+@inject NavigationManager Navigation
+@inject IdentityLinks Identity
+
+@* Overlay (home): transparent over the hero band. Otherwise sticky, holding the search so it stays visible while scrolling. *@
+<SiteHeader Overlay="Overlay">
+    <Center>
+        @if (Overlay)
+        {
+            <nav class="bf-nav" aria-label="Main">
+                <a href="@GuestRoutes.Search">Stays</a>
+            </nav>
+        }
+        else
+        {
+            <form class="bf-header-search" method="get" action="@GuestRoutes.Search" role="search">
+                @foreach (var (name, value) in carried)
+                {
+                    <input type="hidden" name="@name" value="@value" />
+                }
+                <input class="bf-input" type="search" name="q" value="@keywords" placeholder="Search stays" aria-label="Search stays" />
+                <input class="bf-input" type="text" name="city" value="@city" placeholder="Any city" aria-label="City" />
+                <button class="bf-btn bf-btn--primary" type="submit">Search</button>
+            </form>
+        }
+    </Center>
+    <Actions>
+        @* Sign in and Sign up come back to this page; Sign up detours through Identity's registration page. *@
+        <AuthorizeView>
+            <Authorized>
+                <div class="gst-header-actions">
+                    <a class="bf-header-link" href="@GuestRoutes.MyReservations">My reservations</a>
+                    <a class="bf-header-link" href="@Identity.Account">Account</a>
+                    <form method="post" action="@GuestRoutes.SignOut">
+                        <button class="bf-btn bf-btn--outline" type="submit">Sign out</button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="gst-header-actions">
+                    <a class="bf-header-link" href="@GuestRoutes.SignIn(currentUrl)">Sign in</a>
+                    <a class="bf-btn bf-btn--outline" href="@GuestRoutes.SignUp(currentUrl)">Sign up</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </Actions>
+</SiteHeader>
+
+@code {
+    [Parameter] public bool Overlay { get; set; }
+
+    private string? keywords, city;
+    private string currentUrl = "/";
+    private List<(string Name, string Value)> carried = [];
+
+    protected override void OnInitialized()
+    {
+        var uri = new Uri(Navigation.Uri);
+        currentUrl = uri.PathAndQuery;
+
+        var query = QueryHelpers.ParseQuery(uri.Query);
+        keywords = query.TryGetValue("q", out var q) ? q.ToString() : null;
+        city = query.TryGetValue("city", out var c) ? c.ToString() : null;
+
+        // The other filters (country, bedrooms, facilities) survive a new keyword search; the page number does not.
+        carried = query
+            .Where(pair => pair.Key is not ("q" or "city" or "page"))
+            .SelectMany(pair => pair.Value.Select(value => (pair.Key, value: value ?? "")))
+            .ToList();
+    }
+}

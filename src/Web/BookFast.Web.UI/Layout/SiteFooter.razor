@@ -1,0 +1,16 @@
+<footer class="bf-footer">
+    <div class="bf-container bf-footer-grid">
+        <div>
+            <div class="bf-logo"><span class="bf-logo-mark" aria-hidden="true">B</span>BookFast</div>
+            <p>@Tagline</p>
+        </div>
+        @ChildContent
+    </div>
+    <div class="bf-container bf-footer-legal">© @DateTime.UtcNow.Year BookFast</div>
+</footer>
+
+@code {
+    [Parameter] public string? Tagline { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

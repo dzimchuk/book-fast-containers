@@ -1,0 +1,25 @@
+@page "/Error"
+@layout MainLayout
+@attribute [AllowAnonymous]
+@using System.Diagnostics
+
+<PageTitle>Something went wrong — BookFast for providers</PageTitle>
+
+<div class="pv-page">
+    <EmptyState Title="Something went wrong" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+        <p>An error occurred while processing your request. Please try again.</p>
+        <a class="bf-btn bf-btn--primary" href="@ProviderRoutes.Properties">Back to your properties</a>
+        @if (!string.IsNullOrEmpty(RequestId))
+        {
+            <p class="bf-muted">Request ID: <code>@RequestId</code></p>
+        }
+    </EmptyState>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

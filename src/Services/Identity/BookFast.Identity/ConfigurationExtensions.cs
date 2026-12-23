@@ -25,6 +25,11 @@
             public bool CookieSlidingExpiration { get; set; }
 
             public bool RequireConfirmedAccount { get; set; } = true;
+
+            /// <summary>
+            /// Optional fixed issuer; the request's own address is used when empty.
+            /// </summary>
+            public string Issuer { get; set; }
         }
     }
 }

@@ -168,11 +168,23 @@ namespace BookFast.Identity
                         .AllowClientCredentialsFlow()
                         .AllowRefreshTokenFlow();
 
+                    // Refresh tokens roll: each refresh returns a new one. Replicas of a web app can refresh one session at the
+                    // same moment, so a just-redeemed refresh token must stay usable briefly instead of being treated
+                    // as a replay that revokes the session.
+                    options.SetRefreshTokenReuseLeeway(TimeSpan.FromSeconds(30));
+
                     options
                         .SetAuthorizationEndpointUris("connect/authorize")
                         .SetEndSessionEndpointUris("connect/logout")
                         .SetTokenEndpointUris("connect/token")
                         .SetUserInfoEndpointUris("connect/userinfo");
+
+                    // When running in Docker Compose, apps and services reach Identity at http://identity:8080/ while browsers use https://localhost:5001/.
+                    // One fixed issuer keeps an authorization code redeemable and matches the Authentication:Issuer the services are configured with.
+                    if (!string.IsNullOrWhiteSpace(authServerSettings.Issuer))
+                    {
+                        options.SetIssuer(new Uri(authServerSettings.Issuer));
+                    }
 
                     // Encryption and signing of tokens
                     // See https://documentation.openiddict.com/configuration/encryption-and-signing-credentials.html

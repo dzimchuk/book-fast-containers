@@ -1,0 +1,129 @@
+@page "/reservations"
+@attribute [Authorize(Policy = GuestAuthentication.PolicyName)]
+@rendermode InteractiveServer
+@using System.Globalization
+@using BookFast.Web.Guest.Booking
+@inject BookingClient Booking
+@inject AccommodationNames Names
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+@if (Entries is { } entries)
+{
+    <PageTitle>My reservations — BookFast</PageTitle>
+
+    <div class="bf-strip">
+        <div class="bf-container">
+            <a href="@GuestRoutes.Home">Home</a> › <span>My reservations</span>
+        </div>
+    </div>
+
+    <div class="bf-container gst-page-pad">
+        <h1>My reservations</h1>
+
+        @if (entries.Count == 0)
+        {
+            <EmptyState Title="You have no reservations yet" Icon="@(new Icons.Regular.Size48.Calendar())">
+                <p>When you book a stay it will show up here.</p>
+                <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Browse stays</a>
+            </EmptyState>
+        }
+        else
+        {
+            <div id="my-reservations" class="gst-reservations">
+                @foreach (var reservation in entries)
+                {
+                    <article class="gst-reservation-card" data-reservation-id="@reservation.Id" @key="reservation.Id">
+                        <AccommodationSummary Label="LabelFor(reservation)" />
+                        <dl class="gst-reservation-facts">
+                            <div>
+                                <dt>Stay</dt>
+                                <dd class="gst-reservation-stay">@Date(reservation.CheckIn) – @Date(reservation.CheckOut)</dd>
+                            </div>
+                            <div>
+                                <dt>Units</dt>
+                                <dd class="gst-reservation-units">@reservation.Units @(reservation.Units == 1 ? "unit" : "units")</dd>
+                            </div>
+                            <div>
+                                <dt>Price</dt>
+                                <dd class="gst-reservation-price">@Display.Money(reservation.Price)</dd>
+                            </div>
+                            <div>
+                                <dt>Status</dt>
+                                <dd><span class="gst-reservation-status" data-status="@reservation.StatusAt(Time.GetUtcNow())">@reservation.StatusAt(Time.GetUtcNow())</span></dd>
+                            </div>
+                        </dl>
+                        <div class="gst-reservation-actions">
+                            <a class="bf-btn bf-btn--outline gst-reservation-open" href="@GuestRoutes.Reservation(reservation.Id)">View</a>
+                            <CancelReservation Details="reservation" OnChanged="Replace" />
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>
+}
+else if (unavailable)
+{
+    <PageTitle>My reservations temporarily unavailable — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="Your reservations are temporarily unavailable" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+            <p>We couldn't load them right now. Please try again in a moment.</p>
+            <a class="bf-btn bf-btn--primary" href="@GuestRoutes.MyReservations">Try again</a>
+        </EmptyState>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // Kept across the prerender hand-over and a paused circuit, which spares a second round of calls to Booking and Search.
+    [PersistentState] public List<GuestReservation>? Entries { get; set; }
+
+    [PersistentState] public Dictionary<Guid, AccommodationLabel>? Labels { get; set; }
+
+    private bool unavailable;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Entries is not null && Labels is not null)
+        {
+            return;
+        }
+
+        var result = await Booking.ListReservationsAsync();
+        unavailable = false;
+        if (result.IsSuccess)
+        {
+            var reservations = result.Value;
+            Labels = new Dictionary<Guid, AccommodationLabel>(await Names.FindAsync(reservations.Select(r => r.AccommodationId)));
+            Entries = [.. reservations];
+        }
+        else if (result.Error.RequiresSignIn())
+        {
+            Navigation.NavigateTo(GuestRoutes.SignIn(new Uri(Navigation.Uri).PathAndQuery), forceLoad: true);
+        }
+        else
+        {
+            unavailable = true;
+            if (HttpContext is not null && !HttpContext.Response.HasStarted)
+            {
+                HttpContext.Response.StatusCode = result.Error.StatusCode();
+            }
+        }
+    }
+
+    private void Replace(GuestReservation changed)
+    {
+        var index = Entries!.FindIndex(r => r.Id == changed.Id);
+        if (index >= 0)
+        {
+            Entries[index] = changed;
+        }
+    }
+
+    private AccommodationLabel LabelFor(GuestReservation reservation) =>
+        Labels is not null && Labels.TryGetValue(reservation.AccommodationId, out var label) ? label : new AccommodationLabel();
+
+    private static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+}

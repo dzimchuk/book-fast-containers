@@ -1,0 +1,206 @@
+/* Guest app pages: home hero and search, results layout and cards. Shared chrome and controls live in BookFast.Web.UI. */
+
+.gst-page-pad { padding-top: 40px; }
+
+/* Home */
+.gst-hero {
+  padding: calc(var(--bf-header-h) + 40px) 0 80px;
+  color: #fff;
+  background:
+    radial-gradient(1200px 400px at 85% 0%, rgba(31, 108, 148, .55), transparent 70%),
+    linear-gradient(180deg, #0E2233 0%, #14405c 100%);
+}
+.gst-hero h1 { font-size: 40px; line-height: 1.15; margin: 0 0 8px; }
+.gst-hero p { font-size: 18px; margin: 0; opacity: .9; }
+
+.gst-searchbar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 140px auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: -44px;
+  padding: 16px;
+  position: relative;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--bf-shadow-pop);
+}
+
+.gst-usp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding-top: 40px; padding-bottom: 8px; }
+.gst-usp > div {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  padding: 20px;
+}
+.gst-usp h2 { margin: 8px 0 4px; font-size: 16px; }
+.gst-usp p { margin: 0; color: var(--bf-ink-2); }
+
+/* Results */
+.gst-results { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding-top: 20px; align-items: start; }
+
+.gst-filters {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  position: sticky; top: calc(var(--bf-header-h) + 16px);
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+.gst-filters h2 { font-size: 14px; margin: 4px 0 0; }
+.gst-facilities { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; }
+.gst-facilities legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.gst-filter-actions { display: flex; gap: 8px; }
+
+.gst-results-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.gst-results-head h1 { font-size: 22px; margin: 0; }
+
+.bf-result-card {
+  display: grid;
+  grid-template-columns: 220px 1fr 170px;
+  gap: 16px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+.bf-result-card:hover { box-shadow: var(--bf-shadow-card); }
+.bf-result-card__photo img,
+.bf-result-card__photo-empty {
+  width: 220px; height: 160px; object-fit: cover; border-radius: var(--borderRadiusMedium);
+}
+.bf-result-card__photo-empty { background: var(--colorNeutralBackground2); border: 1px solid var(--colorNeutralStroke2); }
+.bf-result-card__title { font-size: 18px; font-weight: 600; text-decoration: none; }
+.bf-result-card__title:hover { text-decoration: underline; }
+.bf-result-card__sub { color: var(--bf-ink-2); margin: 4px 0 8px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.bf-result-card__beds { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.bf-result-card__facilities { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.bf-result-card__price {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 4px;
+  border-left: 1px solid var(--colorNeutralStroke2); padding-left: 16px;
+}
+.bf-result-card__price strong { font-size: 24px; }
+
+@media (max-width: 900px) {
+  .gst-searchbar { grid-template-columns: 1fr 1fr; }
+  .gst-searchbar-wide { grid-column: 1 / -1; }
+  .gst-usp { grid-template-columns: 1fr; }
+  .gst-results { grid-template-columns: 1fr; }
+  .gst-filters { position: static; }
+  .bf-result-card { grid-template-columns: 1fr; }
+  .bf-result-card__photo img, .bf-result-card__photo-empty { width: 100%; }
+  .bf-result-card__price { border-left: 0; padding-left: 0; align-items: flex-start; }
+}
+
+/* Accommodation detail */
+.gst-detail { display: grid; grid-template-columns: 1fr 320px; gap: 32px; padding-top: 20px; align-items: start; }
+.gst-detail-head h1 { font-size: 28px; margin: 0 0 4px; }
+.gst-detail-sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; color: var(--bf-ink-2); margin-bottom: 16px; }
+.gst-detail-sub a { margin-left: 8px; }
+
+.gst-gallery { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 120px; margin-bottom: 24px; }
+.gst-gallery img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--borderRadiusMedium); }
+.gst-gallery img:first-child { grid-column: span 2; grid-row: span 2; }
+.gst-gallery[data-count="1"] img:first-child { grid-column: 1 / -1; }
+.gst-gallery[data-count="1"] { grid-auto-rows: 360px; }
+.gst-gallery[data-count="2"] img:first-child, .gst-gallery[data-count="3"] img:first-child { grid-row: span 2; }
+
+.gst-detail-section { margin-bottom: 24px; }
+.gst-detail-section h2 { font-size: 20px; margin: 0 0 8px; }
+.gst-detail-section h3 { font-size: 16px; margin: 0 0 2px; }
+.gst-detail-beds { display: flex; align-items: center; gap: 6px; }
+.gst-detail-facilities { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+
+.gst-book {
+  position: sticky; top: calc(var(--bf-header-h) + 16px);
+  display: flex; flex-direction: column; gap: 16px; padding: 16px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--bf-shadow-card);
+}
+.gst-book form { display: flex; flex-direction: column; gap: 12px; }
+.gst-book-price { display: flex; align-items: baseline; gap: 6px; }
+.gst-book-price strong { font-size: 28px; }
+
+@media (max-width: 900px) {
+  .gst-detail { grid-template-columns: 1fr; }
+  .gst-book { position: static; }
+  .gst-gallery { grid-template-columns: repeat(2, 1fr); }
+  .gst-gallery img:first-child { grid-column: 1 / -1; }
+}
+
+/* Header account links */
+.gst-header-actions { display: flex; align-items: center; gap: 16px; }
+.gst-header-actions form { margin: 0; }
+.gst-header-actions .bf-header-link { white-space: nowrap; }
+
+/* Review page */
+.gst-review { display: grid; grid-template-columns: 1fr 340px; gap: 32px; padding-top: 20px; align-items: start; }
+.gst-review h1 { font-size: 26px; margin: 0 0 16px; }
+.gst-review-stay { margin-bottom: 20px; }
+.gst-review-stay h2 { font-size: 20px; margin: 0 0 4px; }
+.gst-review-stay p { margin: 0; }
+.gst-review-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.gst-review-errors {
+  margin: 16px 0 0; padding: 12px 16px 12px 32px;
+  color: var(--colorStatusDangerForeground1);
+  background: var(--colorStatusDangerBackground1, #fdf3f4);
+  border: 1px solid var(--colorStatusDangerBorder1, #eeacb2);
+  border-radius: var(--borderRadiusMedium);
+}
+.gst-review-main > .bf-btn { margin-top: 16px; }
+.gst-review-main > .bf-btn + p { margin: 8px 0 0; font-size: 13px; }
+.gst-reservation-status { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--colorNeutralBackground3); font-weight: 600; }
+.gst-reservation-status[data-status="Confirmed"] { background: var(--colorStatusSuccessBackground1, #f1faf1); color: var(--colorStatusSuccessForeground1, #107c10); }
+.gst-reservation-status[data-status="Expired"], .gst-reservation-status[data-status="Cancelled"] { color: var(--colorStatusDangerForeground1); }
+.gst-reservation-note { padding: 16px; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); }
+.gst-reservation-note p { margin: 0 0 8px; }
+.gst-reservation-pay { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.gst-reservation-decline { font-size: 13px; color: var(--bf-ink-2); }
+
+/* My reservations: one card per Reservation, and the accommodation block shared with the Reservation page */
+.gst-reservations { display: grid; gap: 16px; }
+.gst-reservation-card {
+  display: grid; grid-template-columns: minmax(240px, 1.2fr) 2fr auto; gap: 20px; align-items: center;
+  padding: 16px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--bf-shadow-card);
+}
+.gst-reservation-accommodation { display: flex; align-items: center; gap: 12px; }
+.gst-reservation-photo { width: 96px; height: 72px; flex: none; object-fit: cover; border-radius: var(--borderRadiusMedium); background: var(--colorNeutralBackground3); }
+.gst-reservation-name { font-weight: 600; }
+.gst-reservation-property + .gst-reservation-city::before { content: " · "; }
+.gst-reservation-unlisted, .gst-reservation-unavailable { color: var(--bf-ink-2); font-style: italic; }
+.gst-reservation-facts { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 20px; margin: 0; }
+.gst-reservation-facts dt { font-size: 12px; color: var(--bf-ink-2); }
+.gst-reservation-facts dd { margin: 0; }
+.gst-reservation-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.gst-reservation-cancel-error { margin: 0; font-size: 13px; color: var(--colorStatusDangerForeground1); }
+.gst-reservation-status[data-status="Completed"] { color: var(--bf-ink-2); }
+.gst-review-summary {
+  position: sticky; top: calc(var(--bf-header-h) + 16px);
+  padding: 16px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--bf-shadow-card);
+}
+.gst-review-summary h2 { font-size: 16px; margin: 0 0 12px; }
+.gst-review-summary dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0 0 12px; }
+.gst-review-summary dt { color: var(--bf-ink-2); }
+.gst-review-summary dd { margin: 0; text-align: right; }
+.gst-review-total { display: contents; }
+.gst-review-total dt, .gst-review-total dd { padding-top: 12px; border-top: 1px solid var(--colorNeutralStroke2); font-size: 18px; font-weight: 700; color: inherit; }
+.gst-review-summary p { margin: 0; font-size: 13px; }
+
+@media (max-width: 900px) {
+  .gst-review { grid-template-columns: 1fr; }
+  .gst-review-summary { position: static; }
+  .gst-review-form { grid-template-columns: 1fr; }
+  .gst-reservation-card { grid-template-columns: 1fr; }
+  .gst-reservation-facts { grid-template-columns: repeat(2, auto); }
+}

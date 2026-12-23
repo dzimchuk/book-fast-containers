@@ -1,0 +1,15 @@
+@page "/use-a-guest-account"
+@attribute [AllowAnonymous]
+
+<PageTitle>Use a guest account to book — BookFast</PageTitle>
+
+@* Shown to someone who is signed in but is not a Customer. *@
+<div class="bf-container gst-page-pad">
+    <EmptyState Title="Use a guest account to book" Icon="@(new Icons.Regular.Size48.Person())">
+        <p>Reservations are made with a guest account. The account you are signed in with can't book stays.</p>
+        <p>Sign out and sign in with a guest account, or sign up for one, to continue.</p>
+        <form method="post" action="@GuestRoutes.SignOut">
+            <button class="bf-btn bf-btn--primary" type="submit">Sign out</button>
+        </form>
+    </EmptyState>
+</div>

@@ -1,0 +1,218 @@
+@inject PhotoUploader Uploader
+@inject ILogger<PhotoGallery> Logger
+<fieldset class="pv-group pv-photos">
+    <legend>Photos</legend>
+
+    @if (images.Length == 0)
+    {
+        <p class="bf-muted pv-hint">No photos yet.</p>
+    }
+    else
+    {
+        <ul class="pv-photo-list">
+            @for (var index = 0; index < images.Length; index++)
+            {
+                var url = images[index];
+                var number = index + 1;
+                <li class="pv-photo">
+                    <img src="@url" alt="Photo @number" loading="lazy" />
+                    <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Delete())"
+                                  Title="@($"Remove photo {number}")" aria-label="@($"Remove photo {number}")"
+                                  Disabled="@(Disabled || busy)" OnClick="@(() => RemoveAsync(url))" />
+                </li>
+            }
+        </ul>
+    }
+
+    @foreach (var message in messages)
+    {
+        <div class="pv-error" role="alert">@message</div>
+    }
+
+    @if (current is not null)
+    {
+        <div class="pv-upload" role="status">
+            <span>@(current.Saving ? $"Saving {current.Name}…" : $"Uploading {current.Name}… {current.Percent}%")</span>
+            <progress value="@current.Bytes" max="@current.Size" aria-label="@($"Uploading {current.Name}")"></progress>
+        </div>
+    }
+
+    <div class="pv-dropzone">
+        <InputFile OnChange="AddAsync" multiple accept="@PhotoRules.Accept" disabled="@(Disabled || busy)" aria-label="Add photos" />
+        <span>Drag photos here, or click to choose them.</span>
+        <span class="bf-muted pv-hint">JPEG, PNG or WebP, up to 10 MB each.</span>
+    </div>
+</fieldset>
+
+@code {
+    private const int MaxFilesAtOnce = 10;
+
+    private readonly List<string> messages = [];
+    private string[] images = [];
+    private bool busy;
+    private Upload? current;
+
+    [Parameter, EditorRequired] public PhotoTarget Target { get; set; } = default!;
+
+    [Parameter] public string[] Images { get; set; } = [];
+
+    /// <summary>Saves the whole image list through the entity's update, preserving structured failures.</summary>
+    [Parameter, EditorRequired] public Func<string[], Task<Result<bool>>> Save { get; set; } = default!;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!busy)
+        {
+            images = Images;
+        }
+    }
+
+    private async Task AddAsync(InputFileChangeEventArgs e)
+    {
+        messages.Clear();
+        if (e.FileCount > MaxFilesAtOnce)
+        {
+            messages.Add($"Choose at most {MaxFilesAtOnce} photos at a time.");
+            return;
+        }
+
+        var accepted = new List<IBrowserFile>();
+        foreach (var file in e.GetMultipleFiles(MaxFilesAtOnce))
+        {
+            if (PhotoRules.Reject(file.Name, file.ContentType, file.Size) is { } rejection)
+            {
+                messages.Add(rejection);
+            }
+            else
+            {
+                accepted.Add(file);
+            }
+        }
+
+        busy = true;
+        try
+        {
+            foreach (var file in accepted)
+            {
+                if (!await GuardAsync(file.Name, () => UploadAsync(file)))
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            current = null;
+            busy = false;
+        }
+    }
+
+    private async Task<bool> UploadAsync(IBrowserFile file)
+    {
+        current = new Upload(file.Name, file.Size);
+        StateHasChanged();
+
+        await using var stream = file.OpenReadStream(PhotoRules.MaxBytes);
+        var result = await Uploader.UploadAsync(Target, file.Name, file.ContentType, file.Size, stream, new UploadProgress(OnProgress));
+        if (result.IsFailure)
+        {
+            messages.Add(result.Error is ServiceProblem
+                ? $"{file.Name} wasn't uploaded: {Message(result.Error)}"
+                : $"{file.Name} couldn't be uploaded: {Message(result.Error)}");
+            return false;
+        }
+
+        current.Saving = true;
+        StateHasChanged();
+
+        string[] updated = [.. images, result.Value];
+        var saved = await Save(updated);
+        if (saved.IsFailure)
+        {
+            messages.Add($"{file.Name} was uploaded, but the photos couldn't be saved: {Message(saved.Error)}");
+            return false;
+        }
+
+        images = updated;
+        return true;
+    }
+
+    private async Task RemoveAsync(string url)
+    {
+        messages.Clear();
+        busy = true;
+        try
+        {
+            await GuardAsync("The photo", async () =>
+            {
+                string[] updated = [.. images.Where(image => image != url)];
+                var saved = await Save(updated);
+                if (saved.IsFailure)
+                {
+                    messages.Add($"The photo couldn't be removed: {Message(saved.Error)}");
+                    return false;
+                }
+
+                images = updated;
+                return true;
+            });
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task<bool> GuardAsync(string subject, Func<Task<bool>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (IOException)
+        {
+            Logger.LogWarning("A photo's input stream could not be read.");
+            messages.Add($"{subject} couldn't be read.");
+        }
+
+        return false;
+    }
+
+    private static string Message(Error error) => error.RequiresSignIn()
+        ? "Your session has expired. Sign in again, then retry."
+        : error is ServiceProblem problem ? problem.Failures.FirstOrDefault()?.Message ?? problem.Detail ?? "PropertyManagement refused it."
+        : error.Description;
+
+    private void OnProgress(long bytes)
+    {
+        if (current is null || current.Percent == Upload.PercentOf(bytes, current.Size))
+        {
+            return;
+        }
+
+        current.Bytes = bytes;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private sealed class Upload(string name, long size)
+    {
+        public string Name { get; } = name;
+
+        public long Size { get; } = size;
+
+        public long Bytes { get; set; }
+
+        public bool Saving { get; set; }
+
+        public int Percent => PercentOf(Bytes, Size);
+
+        public static int PercentOf(long bytes, long size) => size == 0 ? 100 : (int)(bytes * 100 / size);
+    }
+
+    private sealed class UploadProgress(Action<long> report) : IProgress<long>
+    {
+        public void Report(long value) => report(value);
+    }
+}

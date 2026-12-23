@@ -1,0 +1,188 @@
+@page "/accommodations/{AccommodationId:guid}"
+@inject SearchClient SearchClient
+@inject NavigationManager Navigation
+@inject NavigationManager Navigation
+
+@if (accommodation is not null)
+{
+    <PageTitle>@title</PageTitle>
+    <HeadContent>
+        <meta name="description" content="@metaDescription" />
+    </HeadContent>
+
+    <div class="bf-strip">
+        <div class="bf-container">
+            <a href="@GuestRoutes.Home">Home</a> › <a href="@GuestRoutes.Search">Search</a> › <span>@accommodation.Name</span>
+        </div>
+    </div>
+
+    <div class="bf-container gst-detail">
+        <article>
+            <header class="gst-detail-head">
+                <h1>@accommodation.Name</h1>
+                <div class="gst-detail-sub">
+                    @if (!string.IsNullOrWhiteSpace(accommodation.PropertyName))
+                    {
+                        <span>@accommodation.PropertyName</span>
+                        <span aria-hidden="true">·</span>
+                    }
+                    <FluentIcon Value="@(new Icons.Regular.Size16.Location())" Color="Color.Custom" CustomColor="currentColor" />
+                    <span>@location</span>
+                    @if (mapUrl is not null)
+                    {
+                        <a href="@mapUrl" rel="noopener" target="_blank">View on map</a>
+                    }
+                </div>
+            </header>
+
+            @if (photos.Length > 0)
+            {
+                <div class="gst-gallery" data-count="@Math.Min(photos.Length, 5)">
+                    @foreach (var photo in photos.Take(5))
+                    {
+                        <img src="@photo" alt="@accommodation.Name" />
+                    }
+                </div>
+            }
+
+            <section class="gst-detail-section" aria-labelledby="about-heading">
+                <h2 id="about-heading">About this stay</h2>
+                @if (accommodation.Bedrooms is { } bedrooms)
+                {
+                    <p class="gst-detail-beds">
+                        <FluentIcon Value="@(new Icons.Regular.Size16.Bed())" Color="Color.Custom" CustomColor="currentColor" />
+                        <span>@bedrooms @(bedrooms == 1 ? "bedroom" : "bedrooms")</span>
+                    </p>
+                }
+                @if (!string.IsNullOrWhiteSpace(accommodation.Description))
+                {
+                    <p>@accommodation.Description</p>
+                }
+            </section>
+
+            @if (accommodation.Facilities.Length > 0)
+            {
+                <section class="gst-detail-section" aria-labelledby="facilities-heading">
+                    <h2 id="facilities-heading">Facilities</h2>
+                    <ul class="gst-detail-facilities">
+                        @foreach (var facility in accommodation.Facilities)
+                        {
+                            <li class="bf-badge">@Facilities.Label(facility)</li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="gst-detail-section" aria-labelledby="property-heading">
+                <h2 id="property-heading">The property</h2>
+                <h3>@accommodation.PropertyName</h3>
+                <p class="bf-muted">@location</p>
+                @if (!string.IsNullOrWhiteSpace(accommodation.PropertyDescription))
+                {
+                    <p>@accommodation.PropertyDescription</p>
+                }
+            </section>
+        </article>
+
+        <aside class="gst-book">
+            @if (accommodation.Price is { } price)
+            {
+                <div class="gst-book-price">
+                    <span class="bf-muted">per night</span>
+                    <strong>@Display.Money(price)</strong>
+                </div>
+            }
+            <form method="get" action="@GuestRoutes.Review" aria-label="Book">
+                <input type="hidden" name="accommodation" value="@accommodation.AccommodationId" />
+                <div class="bf-field">
+                    <label for="book-check-in">Check-in</label>
+                    <input id="book-check-in" class="bf-input" type="date" name="checkIn" min="@today.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="bf-field">
+                    <label for="book-check-out">Check-out</label>
+                    <input id="book-check-out" class="bf-input" type="date" name="checkOut" min="@today.AddDays(1).ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="bf-field">
+                    <label for="book-units">Units</label>
+                    <input id="book-units" class="bf-input" type="number" name="units" min="1" step="1" value="1" required />
+                </div>
+                <button class="bf-btn bf-btn--primary" type="submit">Book</button>
+            </form>
+        </aside>
+    </div>
+}
+else if (unavailable)
+{
+    <PageTitle>Stay temporarily unavailable — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="This stay is temporarily unavailable" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+            <p>We couldn't load it right now. Please try again in a moment.</p>
+            <a class="bf-btn bf-btn--primary" href="@GuestRoutes.AccommodationDetail(AccommodationId)">Try again</a>
+        </EmptyState>
+    </div>
+}
+
+@code {
+    private const int MetaDescriptionLength = 160;
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [Parameter] public Guid AccommodationId { get; set; }
+
+    private SearchResultItem? accommodation;
+    private bool unavailable;
+    private DateOnly today;
+
+    private string[] photos => [.. accommodation!.Images.Where(image => !string.IsNullOrWhiteSpace(image))];
+
+    private string location => string.Join(", ", new[] { accommodation!.City, accommodation.Country }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    private string? mapUrl => accommodation is { Latitude: { } latitude, Longitude: { } longitude }
+        ? FormattableString.Invariant($"https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map=15/{latitude}/{longitude}")
+        : null;
+
+    private string title
+    {
+        get
+        {
+            var where = string.Join(", ", new[] { accommodation!.PropertyName, accommodation.City }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            return string.IsNullOrEmpty(where) ? $"{accommodation.Name} — BookFast" : $"{accommodation.Name} at {where} — BookFast";
+        }
+    }
+
+    private string metaDescription
+    {
+        get
+        {
+            var text = string.Join(" ", new[]
+            {
+                string.IsNullOrWhiteSpace(accommodation!.PropertyName) ? $"{accommodation.Name}." : $"{accommodation.Name} at {accommodation.PropertyName}.",
+                accommodation.Description,
+            }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            return text.Length <= MetaDescriptionLength ? text : text[..(MetaDescriptionLength - 1)].TrimEnd() + "…";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        today = DateOnly.FromDateTime(DateTime.UtcNow);
+        accommodation = null;
+        unavailable = false;
+
+        var result = await SearchClient.GetAsync(AccommodationId, HttpContext?.RequestAborted ?? default);
+        accommodation = result.IsSuccess ? result.Value : null;
+        unavailable = result.IsFailure;
+
+        if (unavailable)
+        {
+            if (HttpContext is not null && !HttpContext.Response.HasStarted)
+            {
+                HttpContext.Response.StatusCode = result.Error.StatusCode();
+            }
+        }
+        else if (accommodation is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

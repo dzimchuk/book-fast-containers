@@ -1,0 +1,69 @@
+/*
+ * BookFast form controls and buttons as plain HTML + CSS, built only on the tokens in bookfast-tokens.css.
+ * They work without Blazor and without JavaScript, which is why Static SSR search forms use them instead of the
+ * Fluent web components (those live in shadow DOM and don't exist until JS has run).
+ */
+
+.bf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+}
+.bf-btn:hover { background: var(--colorNeutralBackground3); }
+.bf-btn:focus-visible { outline: 2px solid var(--colorBrandStroke1); outline-offset: 2px; }
+
+.bf-btn--primary {
+  color: var(--colorNeutralForegroundOnBrand);
+  background: var(--colorBrandBackground);
+  border-color: transparent;
+}
+.bf-btn--primary:hover { background: var(--colorBrandBackgroundHover); }
+.bf-btn--primary:active { background: var(--colorBrandBackgroundPressed); }
+
+.bf-btn--subtle { background: transparent; border-color: transparent; }
+
+.bf-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bf-field > label, .bf-label { font-size: 13px; font-weight: 600; }
+
+.bf-input {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke1);
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+  border-radius: var(--borderRadiusMedium);
+}
+.bf-input:focus { outline: 2px solid var(--colorBrandStroke1); outline-offset: -1px; }
+.bf-input::placeholder { color: var(--bf-ink-2); opacity: .8; }
+
+.bf-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.bf-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--colorBrandBackground); }
+
+.bf-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--colorBrandForeground2);
+  background: var(--colorBrandBackground2);
+  border-radius: 999px;
+}

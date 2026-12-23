@@ -6,6 +6,7 @@ services:
       - ASPNETCORE_HTTPS_PORTS=8081
       - ASPNETCORE_Kestrel__Certificates__Default__Password=test
       - ASPNETCORE_Kestrel__Certificates__Default__Path=/home/app/.aspnet/https/bookfast.pfx
+      - AuthServer__Issuer=http://identity:8080/
     ports:
       - "8080"
       - "8081"
@@ -52,3 +53,23 @@ services:
     volumes:
       - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
       - ${APPDATA}/ASP.NET/Https:/home/app/.aspnet/https:ro
+  bookfast.guest-app:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - Authentication__Authority=http://identity:8080/
+      - Authentication__PublicAuthority=https://localhost:5001/
+      - Services__Search__BaseUrl=http://search:8080/api
+      - Services__Booking__BaseUrl=http://booking:8080/api
+      - ConnectionStrings__Sessions=Server=database,1433;Initial Catalog=bookfast;User ID=sa;Password=P@ssw0rd;TrustServerCertificate=true
+      - ConnectionStrings__Storage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+  bookfast.provider-app:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - Authentication__Authority=http://identity:8080/
+      - Authentication__PublicAuthority=https://localhost:5001/
+      - Services__PropertyManagement__BaseUrl=http://property-management:8080/api
+      - Services__Booking__BaseUrl=http://booking:8080/api
+      - ConnectionStrings__Sessions=Server=database,1433;Initial Catalog=bookfast;User ID=sa;Password=P@ssw0rd;TrustServerCertificate=true
+      - ConnectionStrings__Storage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;

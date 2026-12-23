@@ -45,6 +45,16 @@
     <Project Path="src/Services/Search/BookFast.Search.Tests/BookFast.Search.Tests.csproj" />
     <Project Path="src/Services/Search/BookFast.Search/BookFast.Search.csproj" Id="86b50a40-f6c9-4a79-be75-a24e47bf1422" />
   </Folder>
+  <Folder Name="/src/Web/">
+    <Project Path="src/Web/BookFast.Web.Common.Tests/BookFast.Web.Common.Tests.csproj" />
+    <Project Path="src/Web/BookFast.Web.Common/BookFast.Web.Common.csproj" />
+    <Project Path="src/Web/BookFast.Web.Guest.Tests/BookFast.Web.Guest.Tests.csproj" />
+    <Project Path="src/Web/BookFast.Web.Guest/BookFast.Web.Guest.csproj" />
+    <Project Path="src/Web/BookFast.Web.Provider.Tests/BookFast.Web.Provider.Tests.csproj" />
+    <Project Path="src/Web/BookFast.Web.Provider/BookFast.Web.Provider.csproj" />
+    <Project Path="src/Web/BookFast.Web.Testing/BookFast.Web.Testing.csproj" />
+    <Project Path="src/Web/BookFast.Web.UI/BookFast.Web.UI.csproj" />
+  </Folder>
   <Project Path="docker-compose.dcproj">
     <Build />
   </Project>

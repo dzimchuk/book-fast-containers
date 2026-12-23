@@ -1,0 +1,154 @@
+@* Create / edit form for a Property. The edit model is owned by the page (it is kept in persistent state there). *@
+<section class="pv-panel" aria-label="@(Draft.Id is null ? "New property" : "Edit property")">
+    <div class="pv-panel-head">
+        <h2>@(Draft.Id is null ? "New property" : $"Edit {OriginalName}")</h2>
+        <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Dismiss())"
+                      Title="Close" aria-label="Close" OnClick="OnCancel" />
+    </div>
+
+    @if (Errors.General.Count > 0)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+            @foreach (var message in Errors.General)
+            {
+                <div>@message</div>
+            }
+        </FluentMessageBar>
+    }
+
+    <div class="pv-field">
+        <FluentTextInput Label="Name" Required="true" @bind-Value="Draft.Name" Width="100%"
+                         Message="@Errors.For(Fields.Name)" MessageState="@StateFor(Fields.Name)" />
+    </div>
+    <div class="pv-field">
+        <FluentTextArea Label="Description" @bind-Value="Draft.Description" Width="100%" Resize="TextAreaResize.Vertical"
+                        Message="@Errors.For(Fields.Description)" MessageState="@StateFor(Fields.Description)" />
+    </div>
+
+    <fieldset class="pv-group">
+        <legend>Address</legend>
+        <div class="pv-field">
+            <FluentTextInput Label="Street" Required="true" @bind-Value="Draft.Street" Width="100%"
+                             Message="@Errors.For(Fields.Street)" MessageState="@StateFor(Fields.Street)" />
+        </div>
+        <div class="pv-two">
+            <div class="pv-field">
+                <FluentTextInput Label="City" Required="true" @bind-Value="Draft.City" Width="100%"
+                                 Message="@Errors.For(Fields.City)" MessageState="@StateFor(Fields.City)" />
+            </div>
+            <div class="pv-field">
+                <FluentTextInput Label="Postal code" Required="true" @bind-Value="Draft.ZipCode" Width="100%"
+                                 Message="@Errors.For(Fields.ZipCode)" MessageState="@StateFor(Fields.ZipCode)" />
+            </div>
+        </div>
+        <div class="pv-two">
+            <div class="pv-field">
+                <FluentTextInput Label="State / region" Required="true" @bind-Value="Draft.State" Width="100%"
+                                 Message="@Errors.For(Fields.State)" MessageState="@StateFor(Fields.State)" />
+            </div>
+            <div class="pv-field">
+                <FluentTextInput Label="Country" Required="true" @bind-Value="Draft.Country" Width="100%"
+                                 Message="@Errors.For(Fields.Country)" MessageState="@StateFor(Fields.Country)" />
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="pv-group">
+        <legend>Location</legend>
+        <div class="pv-two">
+            <div class="pv-field">
+                <FluentNumberInput TValue="double?" Label="Latitude" @bind-Value="Draft.Latitude" Width="100%"
+                                   Message="@Errors.For(Fields.Latitude)" MessageState="@StateFor(Fields.Latitude)" />
+            </div>
+            <div class="pv-field">
+                <FluentNumberInput TValue="double?" Label="Longitude" @bind-Value="Draft.Longitude" Width="100%"
+                                   Message="@Errors.For(Fields.Longitude)" MessageState="@StateFor(Fields.Longitude)" />
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="pv-group">
+        <legend>Facilities</legend>
+        <div class="pv-checks">
+            @foreach (var name in Facilities.PropertyNames)
+            {
+                var facility = name;
+                <FluentCheckbox Label="@Facilities.Label(facility)" Value="@Draft.Facilities.Contains(facility)"
+                                ValueChanged="@((bool on) => Draft.SetFacility(facility, on))" />
+            }
+        </div>
+        @if (Errors.For(Fields.Facilities) is { } facilitiesError)
+        {
+            <div class="pv-error" role="alert">@facilitiesError</div>
+        }
+    </fieldset>
+
+    @if (Draft.Id is { } propertyId)
+    {
+        <PhotoGallery Target="@(new PhotoTarget(propertyId))" Images="Draft.Images" Save="SavePhotos" Disabled="Saving" />
+    }
+    else
+    {
+        <p class="bf-muted pv-hint">Create the property first, then add its photos.</p>
+    }
+
+    <div class="pv-panel-actions">
+        <FluentButton Appearance="ButtonAppearance.Primary" Disabled="@Saving" OnClick="OnSave">@(Draft.Id is null ? "Create property" : "Save changes")</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Default" Disabled="@Saving" OnClick="OnCancel">Cancel</FluentButton>
+    </div>
+</section>
+
+@code {
+    /// <summary>The form's field keys, which <see cref="FieldErrors"/> maps PropertyManagement's validation messages to.</summary>
+    public static class Fields
+    {
+        public const string Name = "Name";
+        public const string Description = "Description";
+        public const string Country = "Country";
+        public const string State = "State";
+        public const string City = "City";
+        public const string Street = "Street";
+        public const string ZipCode = "ZipCode";
+        public const string Latitude = "Latitude";
+        public const string Longitude = "Longitude";
+        public const string Facilities = "Facilities";
+    }
+
+    /// <summary>How PropertyManagement's messages name each property (<c>'Zip Code' must not be empty.</c>).</summary>
+    public static IReadOnlyDictionary<string, string> FieldByName { get; } = new Dictionary<string, string>
+    {
+        ["Name"] = Fields.Name,
+        ["Description"] = Fields.Description,
+        ["Address"] = Fields.Street,
+        ["Street"] = Fields.Street,
+        ["City"] = Fields.City,
+        ["Zip Code"] = Fields.ZipCode,
+        ["State"] = Fields.State,
+        ["Country"] = Fields.Country,
+        ["Latitude"] = Fields.Latitude,
+        ["Longitude"] = Fields.Longitude,
+    };
+
+    /// <summary>Failures whose message quotes the offending value, not the property.</summary>
+    public static IReadOnlyDictionary<string, string> FieldByCode { get; } = new Dictionary<string, string>
+    {
+        ["FacilityNotPropertyScoped"] = Fields.Facilities,
+    };
+
+    [Parameter, EditorRequired] public PropertyDraft Draft { get; set; } = default!;
+
+    [Parameter] public FieldErrors Errors { get; set; } = FieldErrors.None;
+
+    [Parameter] public bool Saving { get; set; }
+
+    [Parameter] public string? OriginalName { get; set; }
+
+    /// <summary>Saves a new image list for the Property being edited; returns why it failed, or null.</summary>
+    [Parameter, EditorRequired] public Func<string[], Task<Result<bool>>> SavePhotos { get; set; } = default!;
+
+    [Parameter] public EventCallback OnSave { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private MessageState? StateFor(string field) => Errors.For(field) is null ? null : MessageState.Error;
+}

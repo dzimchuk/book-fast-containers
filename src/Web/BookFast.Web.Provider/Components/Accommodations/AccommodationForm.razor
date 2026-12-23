@@ -1,0 +1,148 @@
+@* Create / edit form for an Accommodation. The edit model is owned by the page (it is kept in persistent state there). *@
+<section class="pv-panel" aria-label="@(Draft.Id is null ? "New accommodation" : "Edit accommodation")">
+    <div class="pv-panel-head">
+        <h2>@(Draft.Id is null ? "New accommodation" : $"Edit {OriginalName}")</h2>
+        <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Dismiss())"
+                      Title="Close" aria-label="Close" OnClick="OnCancel" />
+    </div>
+
+    @if (Errors.General.Count > 0)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+            @foreach (var message in Errors.General)
+            {
+                <div>@message</div>
+            }
+        </FluentMessageBar>
+    }
+
+    <div class="pv-field">
+        <FluentTextInput Label="Name" Required="true" @bind-Value="Draft.Name" Width="100%"
+                         Message="@Errors.For(Fields.Name)" MessageState="@StateFor(Fields.Name)" />
+    </div>
+    <div class="pv-field">
+        <FluentTextArea Label="Description" @bind-Value="Draft.Description" Width="100%" Resize="TextAreaResize.Vertical"
+                        Message="@Errors.For(Fields.Description)" MessageState="@StateFor(Fields.Description)" />
+    </div>
+    <div class="pv-two">
+        <div class="pv-field">
+            <FluentNumberInput TValue="int?" Label="Bedrooms" @bind-Value="Draft.Bedrooms" Width="100%"
+                               Message="@Errors.For(Fields.Bedrooms)" MessageState="@StateFor(Fields.Bedrooms)" />
+        </div>
+        <div class="pv-field">
+            <FluentNumberInput TValue="int?" Label="Quantity" Required="true" @bind-Value="Draft.Quantity" Width="100%"
+                               Message="@Errors.For(Fields.Quantity)" MessageState="@StateFor(Fields.Quantity)" />
+        </div>
+    </div>
+
+    <fieldset class="pv-group">
+        <legend>Price range</legend>
+        <div class="pv-two">
+            <div class="pv-field">
+                <FluentNumberInput TValue="decimal?" Label="Minimum price" @bind-Value="Draft.MinPrice" Width="100%" />
+            </div>
+            <div class="pv-field">
+                <FluentNumberInput TValue="decimal?" Label="Maximum price" @bind-Value="Draft.MaxPrice" Width="100%" />
+            </div>
+        </div>
+        <div class="pv-field">
+            <FluentTextInput Label="Currency" @bind-Value="Draft.Currency" MaxLength="3" Width="100%"
+                             Message="@Errors.For(Fields.Currency)" MessageState="@StateFor(Fields.Currency)" />
+        </div>
+        @if (Errors.For(Fields.PriceRange) is { } priceError)
+        {
+            <div class="pv-error" role="alert">@priceError</div>
+        }
+        <p class="bf-muted pv-hint">
+            An accommodation without a price range is not bookable: guests can find it, but can't reserve it until you set a minimum or maximum price.
+        </p>
+    </fieldset>
+
+    <fieldset class="pv-group">
+        <legend>Facilities</legend>
+        <div class="pv-checks">
+            @foreach (var name in Facilities.AccommodationNames)
+            {
+                var facility = name;
+                <FluentCheckbox Label="@Facilities.Label(facility)" Value="@Draft.Facilities.Contains(facility)"
+                                ValueChanged="@((bool on) => Draft.SetFacility(facility, on))" />
+            }
+        </div>
+        @if (Errors.For(Fields.Facilities) is { } facilitiesError)
+        {
+            <div class="pv-error" role="alert">@facilitiesError</div>
+        }
+    </fieldset>
+
+    @if (Draft.Id is { } accommodationId)
+    {
+        <PhotoGallery Target="@(new PhotoTarget(PropertyId, accommodationId))" Images="Draft.Images" Save="SavePhotos" Disabled="Saving" />
+    }
+    else
+    {
+        <p class="bf-muted pv-hint">Create the accommodation first, then add its photos.</p>
+    }
+
+    <div class="pv-panel-actions">
+        <FluentButton Appearance="ButtonAppearance.Primary" Disabled="@Saving" OnClick="OnSave">@(Draft.Id is null ? "Create accommodation" : "Save changes")</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Default" Disabled="@Saving" OnClick="OnCancel">Cancel</FluentButton>
+    </div>
+</section>
+
+@code {
+    /// <summary>The form's field keys, which <see cref="FieldErrors"/> maps PropertyManagement's validation messages to.</summary>
+    public static class Fields
+    {
+        public const string Name = "Name";
+        public const string Description = "Description";
+        public const string Bedrooms = "Bedrooms";
+        public const string Quantity = "Quantity";
+        public const string Currency = "Currency";
+        public const string PriceRange = "PriceRange";
+        public const string Facilities = "Facilities";
+    }
+
+    /// <summary>
+    /// How PropertyManagement's messages name each property (<c>'Quantity' must be greater than or equal to '1'.</c>).
+    /// The bounds of the price range are both reported as <c>'Amount'</c>, so they share one message under the price fields.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> FieldByName { get; } = new Dictionary<string, string>
+    {
+        ["Name"] = Fields.Name,
+        ["Description"] = Fields.Description,
+        ["Bedrooms"] = Fields.Bedrooms,
+        ["Quantity"] = Fields.Quantity,
+        ["Currency"] = Fields.Currency,
+        ["Amount"] = Fields.PriceRange,
+        ["Min Price"] = Fields.PriceRange,
+        ["Max Price"] = Fields.PriceRange,
+    };
+
+    /// <summary>Failures that are found by their own code: their message quotes a value or names two properties.</summary>
+    public static IReadOnlyDictionary<string, string> FieldByCode { get; } = new Dictionary<string, string>
+    {
+        ["InvalidCurrency"] = Fields.Currency,
+        ["PriceRangeCurrencyMismatch"] = Fields.PriceRange,
+        ["PriceRangeIncoherentBounds"] = Fields.PriceRange,
+        ["FacilityNotAccommodationScoped"] = Fields.Facilities,
+    };
+
+    [Parameter, EditorRequired] public AccommodationDraft Draft { get; set; } = default!;
+
+    [Parameter] public FieldErrors Errors { get; set; } = FieldErrors.None;
+
+    [Parameter] public bool Saving { get; set; }
+
+    [Parameter] public string? OriginalName { get; set; }
+
+    [Parameter] public Guid PropertyId { get; set; }
+
+    /// <summary>Saves a new image list for the Accommodation being edited; returns why it failed, or null.</summary>
+    [Parameter, EditorRequired] public Func<string[], Task<Result<bool>>> SavePhotos { get; set; } = default!;
+
+    [Parameter] public EventCallback OnSave { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private MessageState? StateFor(string field) => Errors.For(field) is null ? null : MessageState.Error;
+}

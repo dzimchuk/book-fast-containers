@@ -1,0 +1,19 @@
+<nav class="bf-pager" aria-label="Pages">
+    @if (Page > 1)
+    {
+        <a class="bf-btn" rel="prev" href="@HrefFor(Page - 1)">‹ Previous</a>
+    }
+    <span class="bf-muted">Page @Page</span>
+    @if (HasNext)
+    {
+        <a class="bf-btn" rel="next" href="@HrefFor(Page + 1)">Next ›</a>
+    }
+</nav>
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+
+    [Parameter] public bool HasNext { get; set; }
+
+    [Parameter, EditorRequired] public Func<int, string> HrefFor { get; set; } = default!;
+}

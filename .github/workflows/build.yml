@@ -78,6 +78,29 @@ jobs:
           --no-build --configuration ${{ env.BUILD_CONFIGURATION }}
           --report-xunit-trx --report-xunit-trx-filename Search.trx --results-directory ./TestResults
 
+      - name: Test Guest app
+        id: test_guestapp
+        continue-on-error: true
+        run: >
+          dotnet test --project src/Web/BookFast.Web.Guest.Tests/BookFast.Web.Guest.Tests.csproj
+          --no-build --configuration ${{ env.BUILD_CONFIGURATION }}
+          --report-xunit-trx --report-xunit-trx-filename GuestApp.trx --results-directory ./TestResults
+
+      - name: Test Provider app
+        id: test_providerapp
+        continue-on-error: true
+        run: >
+          dotnet test --project src/Web/BookFast.Web.Provider.Tests/BookFast.Web.Provider.Tests.csproj
+          --no-build --configuration ${{ env.BUILD_CONFIGURATION }}
+          --report-xunit-trx --report-xunit-trx-filename ProviderApp.trx --results-directory ./TestResults
+
+      - name: Test web common
+        id: test_webcommon
+        continue-on-error: true
+        run: >
+          dotnet test --project src/Web/BookFast.Web.Common.Tests/BookFast.Web.Common.Tests.csproj
+          --no-build --configuration ${{ env.BUILD_CONFIGURATION }}
+          --report-xunit-trx --report-xunit-trx-filename WebCommon.trx --results-directory ./TestResults
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -134,6 +157,9 @@ jobs:
             "${{ steps.test_identity.outcome }}"
             "${{ steps.test_propertymanagement.outcome }}"
             "${{ steps.test_search.outcome }}"
+            "${{ steps.test_guestapp.outcome }}"
+            "${{ steps.test_providerapp.outcome }}"
+            "${{ steps.test_webcommon.outcome }}"
             "${{ steps.migrate_booking.outcome }}"
             "${{ steps.migrate_propertymanagement.outcome }}"
             "${{ steps.migrate_identity.outcome }}"

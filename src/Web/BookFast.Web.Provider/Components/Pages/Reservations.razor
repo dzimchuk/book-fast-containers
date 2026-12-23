@@ -1,0 +1,131 @@
+@page "/reservations"
+@inject BookingClient Booking
+@inject CatalogueNamesClient Catalogue
+@inject NavigationManager Navigation
+
+<PageTitle>Reservations — BookFast for providers</PageTitle>
+
+<div class="pv-page">
+    <div class="pv-page-head">
+        <div>
+            <h1>Reservations</h1>
+            <span class="bf-muted">Made on your accommodations. Guests manage their own reservations.</span>
+        </div>
+    </div>
+
+    @if (sessionExpired)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">
+            Your session has expired.
+            <button type="button" class="bf-btn bf-btn--subtle" @onclick="SignInAgain">Sign in again</button>
+        </FluentMessageBar>
+    }
+    else if (unavailable)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+            Reservations aren't available right now. Please try again in a moment.
+        </FluentMessageBar>
+    }
+    else if (Listing?.NamesUnavailable == true)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">
+            Accommodation and property names aren't available right now; the reservations are shown without them.
+        </FluentMessageBar>
+    }
+
+    @if (Listing is null)
+    {
+        @if (!sessionExpired && !unavailable)
+        {
+            <FluentSpinner />
+        }
+    }
+    else if (Listing.Rows.Count == 0)
+    {
+        <EmptyState Title="No reservations yet" Icon="@(new Icons.Regular.Size48.CalendarLtr())">
+            <p>Reservations guests make on your accommodations show up here.</p>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="pv-grid-wrap">
+            <table class="pv-table">
+                <thead>
+                    <tr>
+                        <th>Accommodation</th>
+                        <th>Property</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th class="pv-num">Units</th>
+                        <th class="pv-num">Price</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Listing.Rows)
+                    {
+                        <tr>
+                            @if (row.IsListed)
+                            {
+                                <td>@row.AccommodationName</td>
+                                <td>@row.PropertyName</td>
+                            }
+                            else if (Listing.NamesUnavailable)
+                            {
+                                <td class="bf-muted" colspan="2">Names unavailable</td>
+                            }
+                            else
+                            {
+                                <td class="bf-muted" colspan="2">accommodation no longer listed</td>
+                            }
+                            <td>@Display.Date(row.Reservation.CheckIn)</td>
+                            <td>@Display.Date(row.Reservation.CheckOut)</td>
+                            <td class="pv-num">@row.Reservation.Units</td>
+                            <td class="pv-num">@Display.Money(row.Reservation.Price)</td>
+                            <td><span class="pv-status pv-status--@row.Reservation.Status.ToLowerInvariant()">@row.Reservation.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private bool sessionExpired, unavailable;
+
+    /// <summary>
+    /// Persisted so the circuit that takes over from the prerender (or resumes after a pause) doesn't load it again.
+    /// </summary>
+    [PersistentState] public ReservationListing? Listing { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Listing is not null)
+        {
+            return;
+        }
+
+        var result = await ReservationListing.LoadAsync(Booking, Catalogue);
+        sessionExpired = false;
+        unavailable = false;
+        if (result.IsSuccess)
+        {
+            Listing = result.Value;
+        }
+        else
+        {
+            sessionExpired = result.Error.RequiresSignIn();
+            unavailable = !sessionExpired;
+            if (unavailable && HttpContext is not null && !HttpContext.Response.HasStarted)
+            {
+                HttpContext.Response.StatusCode = result.Error.StatusCode();
+            }
+        }
+    }
+
+    private void SignInAgain() =>
+        Navigation.NavigateTo($"{ProviderAuthentication.LoginPath}?returnUrl={Uri.EscapeDataString(Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/"))}", forceLoad: true);
+}

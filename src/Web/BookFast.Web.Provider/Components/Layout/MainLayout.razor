@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+
+<SiteHeader>
+    <Center>
+        <span class="pv-tag">for providers</span>
+    </Center>
+    <Actions>
+        <AuthorizeView>
+            <Authorized>
+                <span class="pv-user">@context.User.Identity?.Name</span>
+                <form method="post" action="@ProviderAuthentication.LogoutPath">
+                    <button class="bf-btn bf-btn--outline" type="submit">Sign out</button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+    </Actions>
+</SiteHeader>
+
+<div class="pv-body">
+    <AuthorizeView Policy="@ProviderAuthentication.PolicyName">
+        <aside class="pv-nav">
+            <nav aria-label="Main">
+                <NavLink href="@ProviderRoutes.Properties" Match="NavLinkMatch.All">Properties</NavLink>
+                <NavLink href="@ProviderRoutes.Reservations" Match="NavLinkMatch.All">Reservations</NavLink>
+            </nav>
+        </aside>
+    </AuthorizeView>
+    <main class="pv-main">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong.
+    <a href="." class="reload">Reload</a>
+</div>

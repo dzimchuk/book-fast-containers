@@ -1,0 +1,130 @@
+@page "/search"
+@inject SearchClient SearchClient
+
+<PageTitle>@heading — BookFast</PageTitle>
+
+<div class="bf-strip">
+    <div class="bf-container">
+        <a href="@GuestRoutes.Home">Home</a> › <span>Search</span>
+        @if (!string.IsNullOrWhiteSpace(filters.Query))
+        {
+            <span> › “@filters.Query”</span>
+        }
+    </div>
+</div>
+
+<div class="bf-container gst-results">
+    <aside>
+        <form class="gst-filters" method="get" action="@GuestRoutes.Search" aria-label="Filters">
+            @if (!string.IsNullOrWhiteSpace(filters.Query))
+            {
+                <input type="hidden" name="q" value="@filters.Query" />
+            }
+            @if (!string.IsNullOrWhiteSpace(filters.City))
+            {
+                <input type="hidden" name="city" value="@filters.City" />
+            }
+            <h2>Filters</h2>
+            <div class="bf-field">
+                <label for="filter-country">Country</label>
+                <input id="filter-country" class="bf-input" type="text" name="country" value="@filters.Country" />
+            </div>
+            <div class="bf-field">
+                <label for="filter-bedrooms">Bedrooms</label>
+                <select id="filter-bedrooms" class="bf-input" name="bedrooms">
+                    <option value="">Any</option>
+                    @foreach (var count in BedroomOptions.Counts)
+                    {
+                        <option value="@count" selected="@(filters.Bedrooms == count)">@count</option>
+                    }
+                </select>
+            </div>
+            <fieldset class="gst-facilities">
+                <legend>Facilities</legend>
+                @foreach (var facility in Facilities.Names)
+                {
+                    <label class="bf-check">
+                        <input type="checkbox" name="facilities" value="@facility" checked="@filters.Facilities.Contains(facility)" />
+                        @Facilities.Label(facility)
+                    </label>
+                }
+            </fieldset>
+            <div class="gst-filter-actions">
+                <button class="bf-btn bf-btn--primary" type="submit">Apply filters</button>
+                <a class="bf-btn bf-btn--subtle" href="@(new SearchFilters(filters.Query, filters.City).ToUrl())">Clear</a>
+            </div>
+        </form>
+    </aside>
+
+    <section aria-labelledby="results-heading">
+        <div class="gst-results-head">
+            <h1 id="results-heading">@heading</h1>
+        </div>
+
+        @if (unavailable)
+        {
+            <EmptyState Title="Search is temporarily unavailable" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+                <p>We couldn't load results right now. Please try again in a moment.</p>
+                <a class="bf-btn bf-btn--primary" href="@filters.ToUrl()">Try again</a>
+            </EmptyState>
+        }
+        else
+        {
+            @if (results is { Records.Count: 0 })
+            {
+                <EmptyState Title="No stays match your search" Icon="@(new Icons.Regular.Size48.Search())">
+                    <p>Try removing a filter or searching a wider area.</p>
+                    <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Clear all filters</a>
+                </EmptyState>
+            }
+
+            @foreach (var item in results?.Records ?? [])
+            {
+                <ResultCard Item="item" />
+            }
+
+            @if (filters.Page > 1 || hasNextPage)
+            {
+                <Pager Page="filters.Page" HasNext="hasNextPage" HrefFor="page => filters.ToUrl(page)" />
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")] public string? Keywords { get; set; }
+    [SupplyParameterFromQuery] public string? City { get; set; }
+    [SupplyParameterFromQuery] public string? Country { get; set; }
+    [SupplyParameterFromQuery] public int? Bedrooms { get; set; }
+    [SupplyParameterFromQuery(Name = "facilities")] public string[]? SelectedFacilities { get; set; }
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+
+    private SearchFilters filters = new();
+    private SearchResultPage? results;
+    private bool unavailable;
+
+    private string heading => string.IsNullOrWhiteSpace(filters.Query) ? "All stays" : $"Stays for “{filters.Query}”";
+
+    private bool hasNextPage => results is not null && results.Records.Count >= SearchClient.PageSize;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        filters = new SearchFilters(
+            Keywords, City, Country, Bedrooms,
+            SelectedFacilities?.Where(f => !string.IsNullOrWhiteSpace(f)).ToArray(),
+            Page is > 0 ? Page.Value : 1);
+
+        var result = await SearchClient.SearchAsync(filters, HttpContext?.RequestAborted ?? default);
+        unavailable = result.IsFailure;
+        results = result.IsSuccess ? result.Value : null;
+        if (result.IsFailure)
+        {
+            if (HttpContext is not null && !HttpContext.Response.HasStarted)
+            {
+                HttpContext.Response.StatusCode = result.Error.StatusCode();
+            }
+        }
+    }
+}

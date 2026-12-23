@@ -1,0 +1,55 @@
+/*
+ * BookFast design tokens.
+ *
+ * Standalone: plain CSS custom properties with no Blazor or JavaScript dependency, so it can be used by any page (e.g. Identity pages).
+ * The Fluent token names below are the values Fluent UI Blazor generates from the brand seed #1B6B93,
+ * written down statically so first paint, no-JS visitors and non-Blazor pages get the same look. When Fluent's own JS runs it resolves to the same values.
+ *
+ * Apply with <body class="bf-body">. Fluent applies its theme to the document element and its own stylesheet
+ * arrives late, so the Fluent tokens are also declared on `html body.bf-body` to keep winning the cascade.
+ */
+
+:root,
+html body.bf-body {
+  /* Accent: ocean blue. Seed #1B6B93 is what <body data-theme-color> receives. */
+  --bf-accent-seed: #1B6B93;
+  --colorBrandBackground: #1f6c94;
+  --colorBrandBackgroundHover: #1c5e81;
+  --colorBrandBackgroundPressed: #193547;
+  --colorBrandBackground2: #cddbe5;
+  --colorBrandForeground1: #1f6c94;
+  --colorBrandForeground2: #1c5e81;
+  --colorBrandForegroundLink: #1c5e81;
+  --colorBrandForegroundLinkHover: #1c506d;
+  --colorBrandStroke1: #1f6c94;
+  --colorNeutralForegroundOnBrand: #ffffff;
+
+  /* Neutrals: cool grey page, white surfaces. */
+  --colorNeutralBackground1: #ffffff;
+  --colorNeutralBackground2: #F3F5F7;
+  --colorNeutralBackground3: #f5f5f5;
+  --colorNeutralStroke1: #d1d1d1;
+  --colorNeutralStroke2: #DDE2E8;
+  --colorNeutralStrokeAccessible: #616161;
+  --colorNeutralForeground1: #242424;
+  --colorNeutralForeground2: #424242;
+  --colorStatusDangerForeground1: #b10e1c;
+
+  /* Typography: system stack, no web font download. */
+  --fontFamilyBase: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fontSizeBase300: 14px;
+
+  /* Radius */
+  --borderRadiusMedium: 4px;
+  --borderRadiusLarge: 6px;
+  --borderRadiusXLarge: 8px;
+
+  /* BookFast-specific (not Fluent tokens) */
+  --bf-navy: #0E2233;
+  --bf-ink-2: #5A6573;
+  --bf-maxw: 1200px;
+  --bf-gutter: 24px;
+  --bf-header-h: 60px;
+  --bf-shadow-card: 0 4px 16px rgba(10, 37, 64, .1);
+  --bf-shadow-pop: 0 14px 36px rgba(8, 24, 38, .18);
+}

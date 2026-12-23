@@ -293,7 +293,14 @@ namespace BookFast.Identity.Controllers
                         .SetClaim(Claims.Name, await userManager.GetUserNameAsync(user))
                         .SetClaims(Claims.Role, [.. (await userManager.GetRolesAsync(user))]);
 
-                identity.SetScopes(request.GetScopes());
+                // The code/refresh token already carries the granted scopes and a token request normally doesn't:
+                // replacing them with nothing would also drop the claims bound for the ID token (name, email, roles),
+                // because their destinations depend on the profile/email/roles scopes.
+                if (request.GetScopes() is { Length: > 0 } requestedScopes)
+                {
+                    identity.SetScopes(requestedScopes);
+                }
+
                 identity.SetResources(await scopeManager.ListResourcesAsync(identity.GetScopes()).ToListAsync());
 
                 identity.SetDestinations(GetDestinations);

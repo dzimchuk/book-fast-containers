@@ -1,0 +1,40 @@
+@* Who and where a Reservation is for, filled in from Search: photo, name, property and city. Search no longer listing it (or being down) is said in words. *@
+<div class="gst-reservation-accommodation">
+    @if (Label.Photo is { } photo)
+    {
+        <img class="gst-reservation-photo" src="@photo" alt="" loading="lazy" />
+    }
+    else
+    {
+        <div class="gst-reservation-photo gst-reservation-photo--empty"></div>
+    }
+
+    <div>
+        @if (Label.Item is { } item)
+        {
+            <span class="gst-reservation-name">@item.Name</span>
+            <div class="bf-muted">
+                @if (!string.IsNullOrWhiteSpace(item.PropertyName))
+                {
+                    <span class="gst-reservation-property">@item.PropertyName</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(item.City))
+                {
+                    <span class="gst-reservation-city">@item.City</span>
+                }
+            </div>
+        }
+        else if (Label.IsUnavailable)
+        {
+            <span class="gst-reservation-unavailable">Accommodation details unavailable right now</span>
+        }
+        else
+        {
+            <span class="gst-reservation-unlisted">Accommodation no longer listed</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AccommodationLabel Label { get; set; } = default!;
+}

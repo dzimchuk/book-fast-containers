@@ -1,0 +1,37 @@
+<FluentDialog @ref="dialog" Modal="true" OnStateChange="@HandleStateChange" aria-label="@Title">
+    <FluentDialogBody>
+        <TitleTemplate>@Title</TitleTemplate>
+        <ChildContent>@ChildContent</ChildContent>
+        <ActionTemplate>
+            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="OnConfirm">@ConfirmText</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Default" OnClick="OnCancel">@CancelText</FluentButton>
+        </ActionTemplate>
+    </FluentDialogBody>
+</FluentDialog>
+
+@code {
+    private FluentDialog? dialog;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public string ConfirmText { get; set; } = "Confirm";
+
+    [Parameter] public string CancelText { get; set; } = "Cancel";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && dialog is not null)
+        {
+            await dialog.ShowAsync();
+        }
+    }
+
+                  private Task HandleStateChange(DialogEventArgs args) =>
+        args.State == DialogState.Closed ? OnCancel.InvokeAsync() : Task.CompletedTask;
+}

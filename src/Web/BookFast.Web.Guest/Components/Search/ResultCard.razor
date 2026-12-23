@@ -1,0 +1,55 @@
+<article class="bf-result-card">
+    <a class="bf-result-card__photo" href="@detailUrl" tabindex="-1" aria-hidden="true">
+        @if (photo is not null)
+        {
+            <img src="@photo" alt="" loading="lazy" />
+        }
+        else
+        {
+            <div class="bf-result-card__photo-empty"></div>
+        }
+    </a>
+    <div>
+        <a class="bf-result-card__title" href="@detailUrl">@Item.Name</a>
+        <div class="bf-result-card__sub">
+            @if (!string.IsNullOrWhiteSpace(Item.PropertyName))
+            {
+                <span>@Item.PropertyName</span>
+                <span aria-hidden="true">·</span>
+            }
+            <FluentIcon Value="@(new Icons.Regular.Size16.Location())" Color="Color.Custom" CustomColor="currentColor" />
+            <span>@Location</span>
+        </div>
+        @if (Item.Bedrooms is { } bedrooms)
+        {
+            <div class="bf-result-card__beds">
+                <FluentIcon Value="@(new Icons.Regular.Size16.Bed())" Color="Color.Custom" CustomColor="currentColor" />
+                <span>@bedrooms @(bedrooms == 1 ? "bedroom" : "bedrooms")</span>
+            </div>
+        }
+        <ul class="bf-result-card__facilities" aria-label="Facilities">
+            @foreach (var facility in Item.Facilities)
+            {
+                <li class="bf-badge">@Facilities.Label(facility)</li>
+            }
+        </ul>
+    </div>
+    <div class="bf-result-card__price">
+        @if (Item.Price is { } price)
+        {
+            <span class="bf-muted">per night</span>
+            <strong>@Display.Money(price)</strong>
+        }
+        <a class="bf-btn bf-btn--primary" href="@detailUrl">See details</a>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public SearchResultItem Item { get; set; } = default!;
+
+    private string detailUrl => GuestRoutes.AccommodationDetail(Item.AccommodationId);
+
+    private string? photo => Item.Images.FirstOrDefault(image => !string.IsNullOrWhiteSpace(image));
+
+    private string Location => string.Join(", ", new[] { Item.City, Item.Country }.Where(part => !string.IsNullOrWhiteSpace(part)));
+}

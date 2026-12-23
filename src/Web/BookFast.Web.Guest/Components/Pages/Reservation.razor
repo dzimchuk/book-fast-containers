@@ -1,0 +1,414 @@
+@page "/reservations/{ReservationId:guid}"
+@attribute [Authorize(Policy = GuestAuthentication.PolicyName)]
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Globalization
+@using BookFast.Web.Guest.Booking
+@using Microsoft.Extensions.Hosting
+@inject BookingClient Booking
+@inject AccommodationNames Names
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+@inject IHostEnvironment HostEnvironment
+
+@if (Details is { } reservation)
+{
+    <PageTitle>Your reservation — BookFast</PageTitle>
+
+    <div class="bf-strip">
+        <div class="bf-container">
+            <a href="@GuestRoutes.Home">Home</a> › <span>Reservation</span>
+        </div>
+    </div>
+
+    <div class="bf-container gst-review">
+        <section class="gst-review-main">
+            <h1>Your reservation</h1>
+            @if (Accommodation is not null)
+            {
+                <section id="reservation-accommodation" class="gst-review-stay" aria-label="Accommodation">
+                    <AccommodationSummary Label="Accommodation" />
+                </section>
+            }
+            <p>
+                <span id="reservation-status" class="gst-reservation-status" data-status="@DisplayStatus">@DisplayStatus</span>
+            </p>
+
+            @if (payProblem is not null)
+            {
+                <p id="reservation-pay-error" role="alert">@payProblem</p>
+            }
+
+            @if (IsProcessing)
+            {
+                <div id="reservation-processing" class="gst-reservation-note" role="status">
+                    <p><strong>Processing your payment…</strong></p>
+                    <p>This page updates by itself as soon as the payment is confirmed. You don't need to refresh it or pay again.</p>
+                    @if (ProcessingForLong)
+                    {
+                        <p>This is taking longer than usual, but it is still being processed.
+                            You can leave this page: <a id="reservation-my-reservations" href="@GuestRoutes.MyReservations">see it in My reservations</a>.</p>
+                    }
+                </div>
+            }
+            else if (IsExpired)
+            {
+                <div id="reservation-expired" class="gst-reservation-note" role="status">
+                    <p><strong>This hold expired.</strong></p>
+                    <p>The stay wasn't paid for in time, so it was released and you haven't been charged.</p>
+                    <a id="reservation-search-again" class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Search again</a>
+                </div>
+            }
+            else if (reservation.Status == ReservationStatus.Pending)
+            {
+                <div class="gst-reservation-note">
+                    <p>We're holding this stay for you. Pay before the hold ends:
+                        <strong id="reservation-countdown" role="timer" aria-label="Time left to pay" data-expires-at="@reservation.ExpiresAt.ToString("O", CultureInfo.InvariantCulture)">@Countdown</strong></p>
+
+                    @if (Declined)
+                    {
+                        <p id="reservation-declined" role="alert">Your payment was declined. Your reservation is still held, so you can try again until the countdown ends.</p>
+                    }
+
+                    <div class="gst-reservation-pay">
+                        <button id="reservation-pay" type="button" class="bf-btn bf-btn--primary" disabled="@paying" @onclick="PayAsync">Pay @Display.Money(reservation.Price)</button>
+                        <EnvironmentView Include="Development">
+                            <label class="gst-reservation-decline">
+                                <input id="reservation-decline" type="checkbox" @bind="declineRequested" /> Make the payment decline (Development only)
+                            </label>
+                        </EnvironmentView>
+                    </div>
+                </div>
+            }
+            else if (reservation.Status == ReservationStatus.Confirmed)
+            {
+                <p id="reservation-confirmed" class="gst-reservation-note" role="status">Your reservation is confirmed. We'll see you there!</p>
+                <CancelReservation Details="reservation" OnChanged="Apply" />
+            }
+            else if (reservation.Status == ReservationStatus.Completed)
+            {
+                <p id="reservation-completed" class="gst-reservation-note">This stay is completed.</p>
+            }
+            else if (reservation.Status == ReservationStatus.Cancelled)
+            {
+                <p id="reservation-cancelled" class="gst-reservation-note">This reservation was cancelled.</p>
+            }
+        </section>
+
+        <aside class="gst-review-summary" aria-label="Reservation summary">
+            <h2>Summary</h2>
+            <dl>
+                <dt>Stay</dt>
+                <dd>@Date(reservation.CheckIn) – @Date(reservation.CheckOut)</dd>
+                <dt>Nights</dt>
+                <dd>@reservation.Nights</dd>
+                <dt>Units</dt>
+                <dd>@reservation.Units</dd>
+                <dt>Nightly price</dt>
+                <dd>@Display.Money(reservation.Rate)</dd>
+                <div class="gst-review-total">
+                    <dt>Price</dt>
+                    <dd id="reservation-price">@Display.Money(reservation.Price)</dd>
+                </div>
+            </dl>
+        </aside>
+    </div>
+}
+else if (unavailable)
+{
+    <PageTitle>Reservation temporarily unavailable — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="This reservation is temporarily unavailable" Icon="@(new Icons.Regular.Size48.ErrorCircle())">
+            <p>We couldn't load it right now. Please try again in a moment.</p>
+            <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Reservation(ReservationId)">Try again</a>
+        </EmptyState>
+    </div>
+}
+else if (notFound)
+{
+    <PageTitle>Reservation not found — BookFast</PageTitle>
+    <div class="bf-container gst-page-pad">
+        <EmptyState Title="We couldn't find that reservation" Icon="@(new Icons.Regular.Size48.Search())">
+            <p>It doesn't exist, or it isn't yours.</p>
+            <a class="bf-btn bf-btn--primary" href="@GuestRoutes.Search">Browse stays</a>
+        </EmptyState>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan GiveUpWaiting = TimeSpan.FromSeconds(30);
+
+    [Parameter] public Guid ReservationId { get; set; }
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // What survives a paused circuit (timers and loops don't). The Reservation is shown at once and loaded again when
+    // the circuit starts; "payment submitted" is a fact the server can't give back, so it is kept here (Booking's
+    // PaymentAlreadyInProgress and ReservationNotPending guards still back it up).
+    [PersistentState] public GuestReservation? Details { get; set; }
+
+    [PersistentState] public DateTimeOffset? PaymentSubmittedAt { get; set; }
+
+    [PersistentState] public bool Declined { get; set; }
+
+    // Who the Reservation is for, from Search: it never changes while the page is open, so it is looked up once.
+    [PersistentState] public AccommodationLabel? Accommodation { get; set; }
+
+    private bool unavailable, notFound, paying, refreshing, declineRequested, expiryChecked, needsRefresh, disposed;
+
+    private string? payProblem;
+
+    private DateTimeOffset lastPoll;
+
+    private ITimer? timer;
+
+    private DateTimeOffset Now => Time.GetUtcNow();
+
+    private bool IsProcessing => Details is { Status: ReservationStatus.Pending } && PaymentSubmittedAt is not null;
+
+    // Booking releases an unpaid Hold in a periodic sweep, so a Pending Reservation can outlive its ExpiresAt briefly.
+    private bool IsExpired => Details is { Status: ReservationStatus.Expired }
+        || (Details is { Status: ReservationStatus.Pending } pending && PaymentSubmittedAt is null && Now >= pending.ExpiresAt);
+
+    private bool ProcessingForLong => PaymentSubmittedAt is { } submitted && Now - submitted >= GiveUpWaiting;
+
+    private string DisplayStatus => IsProcessing ? "Processing" : IsExpired ? ReservationStatus.Expired : Details?.Status ?? "";
+
+    private string Countdown
+    {
+        get
+        {
+            var left = Details!.ExpiresAt - Now;
+            if (left < TimeSpan.Zero)
+            {
+                left = TimeSpan.Zero;
+            }
+
+            return left.ToString(left.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Details?.Id == ReservationId)
+        {
+            // Restored state (prerender hand-over or resume): show it now, then ask Booking where things stand.
+            needsRefresh = true;
+            Accommodation ??= await Names.FindAsync(Details.AccommodationId);
+            return;
+        }
+
+        Details = null;
+        Accommodation = null;
+        PaymentSubmittedAt = null;
+        Declined = false;
+        unavailable = false;
+        notFound = false;
+        expiryChecked = false;
+
+        var result = await Booking.GetReservationAsync(ReservationId);
+        if (result.IsSuccess)
+        {
+            var reservation = result.Value;
+            if (reservation is null)
+            {
+                notFound = true;
+                SetStatus(StatusCodes.Status404NotFound);
+                return;
+            }
+
+            Accommodation = await Names.FindAsync(reservation.AccommodationId);
+            Details = reservation;
+        }
+        else if (result.Error.RequiresSignIn())
+        {
+            SignInAgain();
+        }
+        else
+        {
+            unavailable = true;
+            SetStatus(result.Error.StatusCode());
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && needsRefresh)
+        {
+            needsRefresh = false;
+            await RefreshAsync();
+            StateHasChanged();
+        }
+
+        // Not only after the first render: when the Reservation is loaded asynchronously, the first render is an empty one.
+        EnsureTimer();
+    }
+
+    // Once a second: repaint the countdown, poll while a payment is processing, and look again when the Hold runs out.
+    private async Task TickAsync()
+    {
+        if (disposed || Details is not { Status: ReservationStatus.Pending } pending)
+        {
+            return;
+        }
+
+        var now = Now;
+        if (IsProcessing)
+        {
+            if (now - lastPoll >= PollInterval && !refreshing)
+            {
+                lastPoll = now;
+                await RefreshAsync();
+            }
+        }
+        else if (now >= pending.ExpiresAt && !expiryChecked)
+        {
+            expiryChecked = true;
+            await RefreshAsync();
+        }
+
+        EnsureTimer();
+        StateHasChanged();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (refreshing)
+        {
+            return;
+        }
+
+        refreshing = true;
+        try
+        {
+            var result = await Booking.GetReservationAsync(ReservationId);
+            if (result.IsSuccess && result.Value is { } reservation)
+            {
+                payProblem = null;
+                Apply(reservation);
+            }
+            else if (result.IsFailure && result.Error.RequiresSignIn())
+            {
+                SignInAgain();
+            }
+            else if (result.IsFailure)
+            {
+                payProblem = "We couldn't update this reservation. Please try again.";
+            }
+        }
+        finally
+        {
+            refreshing = false;
+        }
+    }
+
+    private async Task PayAsync()
+    {
+        if (paying || Details is not { Status: ReservationStatus.Pending } || IsProcessing || IsExpired)
+        {
+            return;
+        }
+
+        paying = true;
+        payProblem = null;
+        var outcome = PaymentChoice.Outcome(declineRequested, HostEnvironment);
+
+        try
+        {
+            var result = await Booking.PayAsync(ReservationId, outcome);
+            if (result.IsSuccess)
+            {
+                Apply(result.Value);
+                if (outcome == PaymentOutcome.Decline)
+                {
+                    Declined = true;
+                }
+                else
+                {
+                    Declined = false;
+                    PaymentSubmittedAt = Now;
+                    lastPoll = Now;
+                }
+            }
+            else if (result.Error.Code is BookingErrors.PaymentAlreadyInProgress or BookingErrors.ReservationNotPending)
+            {
+                // Not an error: somebody (this Guest, in another tab) got there first. Show how things stand now.
+                if (result.Error.Code == BookingErrors.PaymentAlreadyInProgress)
+                {
+                    PaymentSubmittedAt ??= Now;
+                    lastPoll = Now;
+                }
+
+                await RefreshAsync();
+            }
+            else if (result.Error.Code == BookingErrors.ReservationNotFound)
+            {
+                Details = null;
+                notFound = true;
+            }
+            else if (result.Error.RequiresSignIn())
+            {
+                SignInAgain();
+            }
+            else
+            {
+                payProblem = result.Error is BookingProblem problem ? problem.Detail ?? "We couldn't take your payment. Please try again."
+                    : "We couldn't reach Booking just now. Please try again in a moment.";
+            }
+        }
+        finally
+        {
+            paying = false;
+        }
+
+        EnsureTimer();
+    }
+
+    private void Apply(GuestReservation reservation)
+    {
+        Details = reservation;
+        if (reservation.Status != ReservationStatus.Pending)
+        {
+            PaymentSubmittedAt = null;
+            Declined = false;
+        }
+    }
+
+    // The timer only runs while there is something to watch: a Hold that is running, or a payment that is processing.
+    private void EnsureTimer()
+    {
+        var needed = !disposed && Details is { Status: ReservationStatus.Pending } && !IsExpired;
+
+        if (needed && timer is null)
+        {
+            lastPoll = Now;
+            timer = Time.CreateTimer(_ => _ = InvokeAsync(TickAsync), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
+        else if (!needed && timer is not null)
+        {
+            timer.Dispose();
+            timer = null;
+        }
+    }
+
+    private void SignInAgain() =>
+        Navigation.NavigateTo(GuestRoutes.SignIn(new Uri(Navigation.Uri).PathAndQuery), forceLoad: true);
+
+    // Only while the page is being prerendered is there a response to set a status on.
+    private void SetStatus(int statusCode)
+    {
+        if (HttpContext is not null && !HttpContext.Response.HasStarted)
+        {
+            HttpContext.Response.StatusCode = statusCode;
+        }
+    }
+
+    private static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        disposed = true;
+        timer?.Dispose();
+    }
+}

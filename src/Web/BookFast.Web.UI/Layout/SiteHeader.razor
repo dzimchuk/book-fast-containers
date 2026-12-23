@@ -1,0 +1,18 @@
+<header class="bf-header @(Overlay ? "bf-header--overlay" : "bf-header--sticky")">
+    <div class="bf-container bf-header-row">
+        <a class="bf-logo" href="@HomeHref"><span class="bf-logo-mark" aria-hidden="true">B</span>BookFast</a>
+        @Center
+        <span class="bf-spacer"></span>
+        @Actions
+    </div>
+</header>
+
+@code {
+    [Parameter] public bool Overlay { get; set; }
+
+    [Parameter] public string HomeHref { get; set; } = "/";
+
+    [Parameter] public RenderFragment? Center { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

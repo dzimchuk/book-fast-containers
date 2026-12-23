@@ -1,0 +1,99 @@
+@* Cancel for a Confirmed Reservation whose Stay hasn't ended, behind a confirmation dialog. Reports the Reservation as it now stands. *@
+@using System.Globalization
+@using BookFast.Web.Guest.Booking
+@inject BookingClient Booking
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+@if (Details.CanBeCancelled(Today))
+{
+    <button type="button" class="bf-btn bf-btn--outline gst-reservation-cancel" disabled="@busy" @onclick="Ask">Cancel reservation</button>
+
+    @if (problem is not null)
+    {
+        <p class="gst-reservation-cancel-error" role="alert">@problem</p>
+    }
+
+    @if (asking)
+    {
+        <ConfirmDialog Title="Cancel this reservation?" ConfirmText="Cancel reservation" CancelText="Keep reservation" OnConfirm="CancelAsync" OnCancel="Dismiss">
+            <p>Your stay from <strong>@Date(Details.CheckIn)</strong> to <strong>@Date(Details.CheckOut)</strong> will be cancelled.</p>
+        </ConfirmDialog>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public GuestReservation Details { get; set; } = default!;
+
+    /// <summary>Called with the Reservation as it stands after the attempt: cancelled, or whatever Booking says it is now.</summary>
+    [Parameter] public EventCallback<GuestReservation> OnChanged { get; set; }
+
+    private bool asking, busy;
+
+    private string? problem;
+
+    private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
+
+    private void Ask()
+    {
+        problem = null;
+        asking = true;
+    }
+
+    private void Dismiss() => asking = false;
+
+    private async Task CancelAsync()
+    {
+        asking = false;
+        if (busy)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await Booking.CancelAsync(Details.Id);
+            if (result.IsSuccess)
+            {
+                await OnChanged.InvokeAsync(result.Value);
+            }
+            else if (result.Error.Code == BookingErrors.ReservationNotCancellable)
+            {
+                // Not an error: it was cancelled or finished since this page loaded. Show how things stand now.
+                var current = await Booking.GetReservationAsync(Details.Id);
+                if (current.IsSuccess && current.Value is { } reservation)
+                {
+                    await OnChanged.InvokeAsync(reservation);
+                }
+                else if (current.IsFailure)
+                {
+                    Report(current.Error);
+                }
+            }
+            else
+            {
+                Report(result.Error);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Report(Error error)
+    {
+        if (error.RequiresSignIn())
+        {
+            Navigation.NavigateTo(GuestRoutes.SignIn(new Uri(Navigation.Uri).PathAndQuery), forceLoad: true);
+        }
+        else
+        {
+            problem = error is BookingProblem rejection ? rejection.Detail ?? "We couldn't cancel this reservation. Please try again."
+                : "We couldn't reach Booking just now. Please try again in a moment.";
+        }
+    }
+
+    private static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+}

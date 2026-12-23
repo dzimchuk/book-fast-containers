@@ -1,4 +1,4 @@
-﻿using BookFast.Identity.Infrastructure;
+using BookFast.Identity.Infrastructure;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -114,6 +114,10 @@ namespace BookFast.Identity
                     }, cancellationToken);
                 }
 
+                // 5401/5501 are the docker-compose host ports, 6401/6501 are the ports `dotnet run` uses
+                await CreateAppClientAsync(manager, "guest-app", "guest-app-development-secret", "BookFast Guest app", "customer", [5401, 6401], cancellationToken);
+                await CreateAppClientAsync(manager, "provider-app", "provider-app-development-secret", "BookFast Provider app", "provider", [5501, 6501], cancellationToken);
+
                 //if (await manager.FindByClientIdAsync("service-client", cancellationToken) is null)
                 //{
                 //    await manager.CreateAsync(new OpenIddictApplicationDescriptor
@@ -135,6 +139,52 @@ namespace BookFast.Identity
                 //}
             }
 
+            static async Task CreateAppClientAsync(
+                IOpenIddictApplicationManager manager, string clientId, string secret, string displayName, string appScope, int[] localPorts, CancellationToken cancellationToken)
+            {
+                if (await manager.FindByClientIdAsync(clientId, cancellationToken) is not null)
+                {
+                    return;
+                }
+
+                var descriptor = new OpenIddictApplicationDescriptor
+                {
+                    ClientId = clientId,
+                    ClientSecret = secret,
+                    ConsentType = ConsentTypes.Implicit,
+                    DisplayName = displayName,
+                    ClientType = ClientTypes.Confidential,
+                    Permissions =
+                    {
+                        Permissions.Endpoints.Authorization,
+                        Permissions.Endpoints.EndSession,
+                        Permissions.Endpoints.Token,
+
+                        Permissions.GrantTypes.AuthorizationCode,
+                        Permissions.GrantTypes.RefreshToken,
+
+                        Permissions.ResponseTypes.Code,
+
+                        Permissions.Scopes.Email,
+                        Permissions.Scopes.Profile,
+                        Permissions.Scopes.Roles,
+                        Permissions.Prefixes.Scope + Scopes.OfflineAccess,
+                        Permissions.Prefixes.Scope + appScope
+                    },
+                    Requirements =
+                    {
+                        Requirements.Features.ProofKeyForCodeExchange
+                    }
+                };
+
+                foreach (var port in localPorts)
+                {
+                    descriptor.RedirectUris.Add(new Uri($"http://localhost:{port}/signin-oidc"));
+                    descriptor.PostLogoutRedirectUris.Add(new Uri($"http://localhost:{port}/signout-callback-oidc"));
+                }
+
+                await manager.CreateAsync(descriptor, cancellationToken);
+            }
             static async Task CreateScopesAsync(IServiceScope scope, CancellationToken cancellationToken)
             {
                 var manager = scope.ServiceProvider.GetRequiredService<IOpenIddictScopeManager>();

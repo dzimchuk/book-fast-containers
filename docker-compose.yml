@@ -67,6 +67,44 @@ services:
       bookfast.messaging:
         condition: service_started
 
+  bookfast.guest-app:
+    image: ${DOCKER_REGISTRY-}bookfast-guest-app
+    container_name: guest-app
+    build:
+      context: .
+      dockerfile: src/Web/BookFast.Web.Guest/Dockerfile
+    ports:
+      - ${GUEST_APP_PORT:-5401}:8080
+    depends_on:
+      bookfast.identity:
+        condition: service_started
+      bookfast.search:
+        condition: service_started
+      bookfast.booking:
+        condition: service_started
+      bookfast.database:
+        condition: service_healthy
+      bookfast.azurite:
+        condition: service_started
+
+  bookfast.provider-app:
+    image: ${DOCKER_REGISTRY-}bookfast-provider-app
+    container_name: provider-app
+    build:
+      context: .
+      dockerfile: src/Web/BookFast.Web.Provider/Dockerfile
+    ports:
+      - ${PROVIDER_APP_PORT:-5501}:8080
+    depends_on:
+      bookfast.identity:
+        condition: service_started
+      bookfast.property-management:
+        condition: service_started
+      bookfast.database:
+        condition: service_healthy
+      bookfast.azurite:
+        condition: service_started
+
   bookfast.database-init:
     image: busybox
     container_name: database-init

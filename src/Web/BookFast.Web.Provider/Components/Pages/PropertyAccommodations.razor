@@ -1,0 +1,366 @@
+@page "/properties/{PropertyId:guid}"
+@inject PropertyManagementClient Client
+@inject NavigationManager Navigation
+
+<PageTitle>@(PropertyName ?? "Property") — BookFast for providers</PageTitle>
+
+<div class="pv-page">
+    <p class="pv-back"><a href="@ProviderRoutes.Properties">&larr; All properties</a></p>
+
+    @if (sessionExpired)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">
+            Your session has expired.
+            <button type="button" class="bf-btn bf-btn--subtle" @onclick="SignInAgain">Sign in again</button>
+        </FluentMessageBar>
+    }
+    else if (unavailable)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+            Property management isn't available right now. Please try again in a moment.
+        </FluentMessageBar>
+    }
+
+    @if (propertyMissing)
+    {
+        <EmptyState Title="Property not found" Icon="@(new Icons.Regular.Size48.Building())">
+            <p>This property doesn't exist, or isn't part of your catalogue. <a href="@ProviderRoutes.Properties">Back to your properties</a>.</p>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="pv-page-head">
+            <div>
+                <h1>@(PropertyName ?? "Property")</h1>
+                @if (Listing is not null)
+                {
+                    <span class="bf-muted">@Listing.TotalRecords @((Listing.TotalRecords ?? 0) == 1 ? "accommodation" : "accommodations")</span>
+                }
+            </div>
+            <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.Add())" OnClick="StartNew">New accommodation</FluentButton>
+        </div>
+
+        @if (notice is not null)
+        {
+            <FluentMessageBar Intent="@notice.Intent" AllowDismiss="true" OnDismiss="@(() => notice = null)">@notice.Text</FluentMessageBar>
+        }
+
+        <div class="pv-split @(Draft is null ? "" : "has-panel")">
+            <div class="pv-grid-wrap">
+                @if (Listing is null)
+                {
+                    @if (!sessionExpired && !unavailable)
+                    {
+                        <FluentSpinner />
+                    }
+                }
+                else if (Listing.Records.Count == 0)
+                {
+                    <EmptyState Title="No accommodations yet" Icon="@(new Icons.Regular.Size48.Building())">
+                        <p>Add the rooms, apartments or units this property offers.</p>
+                    </EmptyState>
+                }
+                else
+                {
+                    <FluentDataGrid Items="@Listing.Records.AsQueryable()" TGridItem="Accommodation" ShowHover="true" GridTemplateColumns="2fr 0.8fr 0.8fr 1.8fr 2fr auto">
+                        <PropertyColumn Property="@(a => a.Name)" Title="Name" />
+                        <TemplateColumn Title="Bedrooms"><span>@context.Bedrooms</span></TemplateColumn>
+                        <TemplateColumn Title="Quantity"><span>@context.Quantity</span></TemplateColumn>
+                        <TemplateColumn Title="Price range">
+                            @if (PriceText(context.PriceRange) is { } price)
+                            {
+                                <span>@price</span>
+                            }
+                            else
+                            {
+                                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning">Not bookable</FluentBadge>
+                            }
+                        </TemplateColumn>
+                        <TemplateColumn Title="Facilities">
+                            @foreach (var facility in context.Facilities)
+                            {
+                                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative">@Facilities.Label(facility)</FluentBadge>
+                            }
+                        </TemplateColumn>
+                        <TemplateColumn Title="" Align="DataGridCellAlignment.End">
+                            <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Edit())"
+                                          Title="@($"Edit {context.Name}")" aria-label="@($"Edit {context.Name}")" OnClick="@(() => StartEdit(context))" />
+                            <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Delete())"
+                                          Title="@($"Delete {context.Name}")" aria-label="@($"Delete {context.Name}")" OnClick="@(() => accommodationToDelete = context)" />
+                        </TemplateColumn>
+                    </FluentDataGrid>
+
+                    @if (Page > 1 || Listing.TotalPages > 1)
+                    {
+                        <Pager Page="Page" HasNext="@(Page < (Listing.TotalPages ?? 1))" HrefFor="@(p => $"{ProviderRoutes.Property(PropertyId)}?page={p}")" />
+                    }
+                }
+            </div>
+
+            @if (Draft is not null)
+            {
+                <AccommodationForm Draft="Draft" PropertyId="PropertyId" SavePhotos="SavePhotosAsync" OriginalName="@editingName" Errors="errors" Saving="saving" OnSave="SaveAsync" OnCancel="CloseForm" />
+            }
+        </div>
+    }
+</div>
+
+@if (accommodationToDelete is not null)
+{
+    <ConfirmDialog Title="Delete accommodation?" ConfirmText="Delete" OnConfirm="DeleteAsync" OnCancel="@(() => accommodationToDelete = null)">
+        <p>Delete <strong>@accommodationToDelete.Name</strong>? Guests will no longer find or book it. This can't be undone.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private int loadedPage;
+    private bool sessionExpired, unavailable, propertyMissing, saving;
+    private Notice? notice;
+    private FieldErrors errors = FieldErrors.None;
+    private Accommodation? accommodationToDelete;
+    private string? editingName;
+
+    [Parameter] public Guid PropertyId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")] public int? PageParameter { get; set; }
+
+    /// <summary>
+    /// The open form's edit model: null while the form is closed. Persisted, so unsaved input survives a paused circuit.
+    /// </summary>
+    [PersistentState] public AccommodationDraft? Draft { get; set; }
+
+    /// <summary>
+    /// The listing and the property's name are persisted so the circuit that takes over from the prerender (or resumes
+    /// after a pause) doesn't load them again.
+    /// </summary>
+    [PersistentState] public AccommodationPage? Listing { get; set; }
+
+    [PersistentState] public string? PropertyName { get; set; }
+
+    private int Page => Math.Max(1, PageParameter ?? 1);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Listing is not null && loadedPage == 0)
+        {
+            loadedPage = Listing.PageNumber ?? Page;
+        }
+
+        if (loadedPage != Page)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        sessionExpired = unavailable = false;
+        if (PropertyName is null)
+        {
+            await LoadPropertyNameAsync();
+        }
+
+        if (!propertyMissing && !sessionExpired)
+        {
+            var result = await Client.ListAccommodationsAsync(PropertyId, Page);
+            if (result.IsSuccess)
+            {
+                Listing = result.Value;
+                loadedPage = Page;
+            }
+            else
+            {
+                Report(result.Error);
+            }
+        }
+    }
+
+    private async Task LoadPropertyNameAsync()
+    {
+        var result = await Client.GetPropertyAsync(PropertyId);
+        propertyMissing = result.IsFailure && result.Error.Code == "Properties.PropertyNotFound";
+        if (result.IsSuccess)
+        {
+            PropertyName = result.Value.Name;
+        }
+        else if (result.Error.RequiresSignIn())
+        {
+            Report(result.Error);
+        }
+    }
+
+    private void StartNew()
+    {
+        notice = null;
+        errors = FieldErrors.None;
+        editingName = null;
+        Draft = new AccommodationDraft();
+    }
+
+    private void StartEdit(Accommodation accommodation)
+    {
+        notice = null;
+        errors = FieldErrors.None;
+        editingName = accommodation.Name;
+        Draft = AccommodationDraft.From(accommodation);
+    }
+
+    private void CloseForm()
+    {
+        errors = FieldErrors.None;
+        Draft = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        var draft = Draft!;
+        saving = true;
+        errors = FieldErrors.None;
+
+        sessionExpired = unavailable = false;
+        try
+        {
+            var input = draft.ToInput();
+            Result result = draft.Id is { } id
+                ? await Client.UpdateAccommodationAsync(PropertyId, id, input)
+                : await Client.CreateAccommodationAsync(PropertyId, input);
+
+            if (result.IsFailure)
+            {
+                if (result.Error is ServiceProblem problem)
+                {
+                    errors = FieldErrors.From(problem, AccommodationForm.FieldByName, AccommodationForm.FieldByCode);
+                    if (problem.Code is "Properties.PropertyNotFound" or "Properties.AccommodationNotFound")
+                    {
+                        await LoadAsync();
+                    }
+                }
+                else
+                {
+                    Report(result.Error);
+                }
+
+                return;
+            }
+
+            notice = Notice.Success($"{draft.Name.Trim()} saved. It becomes searchable and bookable shortly, not instantly.");
+            Draft = null;
+            await LoadAsync();
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>
+    /// Saves the photos of the Accommodation being edited through the normal update. It sends the Accommodation as stored,
+    /// not the form's unsaved input, so adding or removing a photo never saves half-typed edits.
+    /// </summary>
+    private async Task<Result<bool>> SavePhotosAsync(string[] images)
+    {
+        var draft = Draft!;
+        var stored = Listing?.Records.FirstOrDefault(accommodation => accommodation.Id == draft.Id);
+        if (stored is null)
+        {
+            return BookFast.Common.SeedWork.Error.Failure("Photos.AccommodationMissing", "The accommodation is no longer in this list. Reload the page.");
+        }
+
+        sessionExpired = unavailable = false;
+        var input = AccommodationDraft.From(stored).ToInput();
+        input.Images = images;
+        var result = await Client.UpdateAccommodationAsync(PropertyId, stored.Id, input);
+        if (result.IsFailure)
+        {
+            if (result.Error.Code is "Properties.PropertyNotFound" or "Properties.AccommodationNotFound")
+            {
+                await LoadAsync();
+            }
+
+            if (result.Error is not ServiceProblem)
+            {
+                Report(result.Error);
+            }
+
+            return result;
+        }
+
+        stored.Images = images;
+        draft.Images = images;
+        notice = Notice.Success($"{stored.Name}'s photos saved. Search shows them shortly, not instantly.");
+        return result;
+    }
+
+    private async Task DeleteAsync()
+    {
+        var accommodation = accommodationToDelete!;
+        accommodationToDelete = null;
+
+        sessionExpired = unavailable = false;
+        var result = await Client.DeleteAccommodationAsync(PropertyId, accommodation.Id);
+        if (result.IsFailure)
+        {
+            if (result.Error is not ServiceProblem problem)
+            {
+                Report(result.Error);
+                return;
+            }
+
+            notice = Notice.Error(problem.Detail ?? "The accommodation could not be deleted.");
+            if (problem.Code is "Properties.PropertyNotFound" or "Properties.AccommodationNotFound")
+            {
+                await LoadAsync();
+            }
+
+            return;
+        }
+
+        notice = Notice.Success($"{accommodation.Name} deleted. It disappears from search shortly, not instantly.");
+        if (Draft?.Id == accommodation.Id)
+        {
+            Draft = null;
+        }
+
+        await LoadAsync();
+        if (Listing?.Records.Count == 0 && Page > 1)
+        {
+            Navigation.NavigateTo($"{ProviderRoutes.Property(PropertyId)}?page={Page - 1}");
+        }
+    }
+
+    private void SignInAgain() =>
+        Navigation.NavigateTo($"{ProviderAuthentication.LoginPath}?returnUrl={Uri.EscapeDataString(Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/"))}", forceLoad: true);
+
+    private void Report(BookFast.Common.SeedWork.Error error)
+    {
+        sessionExpired = error.RequiresSignIn();
+        unavailable = !sessionExpired;
+        if (unavailable && HttpContext is not null && !HttpContext.Response.HasStarted)
+        {
+            HttpContext.Response.StatusCode = error.StatusCode();
+        }
+    }
+
+    private sealed record Notice(MessageBarIntent Intent, string Text)
+    {
+        public static Notice Success(string text) => new(MessageBarIntent.Success, text);
+
+        public static Notice Error(string text) => new(MessageBarIntent.Error, text);
+    }
+
+    private static string? PriceText(PriceRange? range)
+    {
+        static string Show(PropertyManagement.Money money) => $"{money.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {money.Currency}";
+
+        return (range?.MinPrice, range?.MaxPrice) switch
+        {
+            (null, null) => null,
+            ({ } min, null) => $"from {Show(min)}",
+            (null, { } max) => $"up to {Show(max)}",
+            ({ } min, { } max) when min == max => Show(min),
+            ({ } min, { } max) => $"{Show(min)} – {Show(max)}",
+        };
+    }
+}

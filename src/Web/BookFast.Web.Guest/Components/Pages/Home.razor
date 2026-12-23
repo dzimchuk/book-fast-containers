@@ -1,0 +1,63 @@
+@page "/"
+@layout HomeLayout
+
+<PageTitle>BookFast — find a place to stay</PageTitle>
+<HeadContent>
+    <meta name="description" content="Hotels, apartments and villas from independent hosts. Compare prices and book in minutes." />
+</HeadContent>
+
+<section class="gst-hero">
+    <div class="bf-container">
+        <h1>Find your next stay</h1>
+        <p>Hotels, apartments and villas from independent hosts — compare prices and book in minutes.</p>
+    </div>
+</section>
+
+<div class="bf-container">
+    <form class="gst-searchbar" method="get" action="@GuestRoutes.Search" role="search">
+        <div class="bf-field gst-searchbar-wide">
+            <label for="home-q">What are you looking for?</label>
+            <input id="home-q" class="bf-input" type="search" name="q" placeholder="Sea view, pool, family suite…" />
+        </div>
+        <div class="bf-field">
+            <label for="home-city">City</label>
+            <input id="home-city" class="bf-input" type="text" name="city" placeholder="Any city" />
+        </div>
+        <div class="bf-field">
+            <label for="home-country">Country</label>
+            <input id="home-country" class="bf-input" type="text" name="country" placeholder="Any country" />
+        </div>
+        <div class="bf-field">
+            <label for="home-bedrooms">Bedrooms</label>
+            <select id="home-bedrooms" class="bf-input" name="bedrooms">
+                <option value="">Any</option>
+                @foreach (var count in BedroomOptions.Counts)
+                {
+                    <option value="@count">@count</option>
+                }
+            </select>
+        </div>
+        <button class="bf-btn bf-btn--primary" type="submit">
+            <FluentIcon Value="@(new Icons.Regular.Size20.Search())" Color="Color.Custom" CustomColor="currentColor" />
+            Search
+        </button>
+    </form>
+</div>
+
+<section class="bf-container gst-usp">
+    <div>
+        <FluentIcon Value="@(new Icons.Regular.Size24.Building())" Color="Color.Primary" />
+        <h2>Independent hosts</h2>
+        <p>Every property is run by its owner, not a chain.</p>
+    </div>
+    <div>
+        <FluentIcon Value="@(new Icons.Regular.Size24.CalendarLtr())" Color="Color.Primary" />
+        <h2>Bookable stays only</h2>
+        <p>Every stay in the results is one you can reserve.</p>
+    </div>
+    <div>
+        <FluentIcon Value="@(new Icons.Regular.Size24.Clock())" Color="Color.Primary" />
+        <h2>Hold while you pay</h2>
+        <p>Your units are held for you while you finish paying.</p>
+    </div>
+</section>

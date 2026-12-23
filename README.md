@@ -44,6 +44,8 @@ docker-compose  -f "docker-compose.yml" -f "docker-compose.development.yml" --no
 docker-compose  -f "docker-compose.yml" -f "docker-compose.development.yml" --no-ansi up -d --no-build --force-recreate --remove-orphans
 ```
 
+The Guest app is then at <http://localhost:5401> and the Provider app at <http://localhost:5501>.
+
 ## Deploying to Azure Container Apps
 
 The full infrastructure and deployment reference (templates, the master Key Vault, generating the Identity signing certificate, networking and firewall behaviour, database migrations, and the manual post-deployment checklist) lives in [.infrastructure/README.md](.infrastructure/README.md). Setting up the GitHub Actions deployment pipeline is covered in [.github/workflows/README.md](.github/workflows/README.md).

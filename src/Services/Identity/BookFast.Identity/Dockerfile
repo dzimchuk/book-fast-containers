@@ -32,6 +32,8 @@ COPY "src/Services/Identity/BookFast.Identity/BookFast.Identity.csproj" "src/Ser
 COPY "src/Services/Identity/BookFast.Identity.Core/BookFast.Identity.Core.csproj" "src/Services/Identity/BookFast.Identity.Core/BookFast.Identity.Core.csproj"
 COPY "src/Services/Identity/BookFast.Identity.Infrastructure/BookFast.Identity.Infrastructure.csproj" "src/Services/Identity/BookFast.Identity.Infrastructure/BookFast.Identity.Infrastructure.csproj"
 
+COPY "src/Web/BookFast.Web.UI/BookFast.Web.UI.csproj" "src/Web/BookFast.Web.UI/BookFast.Web.UI.csproj"
+
 RUN dotnet restore "src/Services/Identity/BookFast.Identity/BookFast.Identity.csproj"
 
 COPY ["src/", "src/"]

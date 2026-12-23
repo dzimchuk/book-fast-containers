@@ -1,0 +1,116 @@
+/*
+ * Identity-specific styles on top of the shared BookFast stylesheets (tokens, controls, layout from BookFast.Web.UI).
+ */
+
+/* Page shell: footer sticks to the bottom on short pages. */
+.bf-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.bf-main { flex: 1; width: 100%; padding-top: 32px; padding-bottom: 8px; box-sizing: border-box; }
+.bf-footer--compact { margin-top: 32px; padding: 20px 0; font-size: 13px; }
+.bf-footer--compact a { display: inline; }
+
+.bf-header-actions { display: flex; align-items: center; gap: 16px; }
+.bf-inline-form { margin: 0; }
+
+/* Sign-in / sign-up card */
+.bf-auth {
+  max-width: 440px;
+  margin: 24px auto 0;
+  padding: 32px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--bf-shadow-card);
+}
+.bf-auth h1 { margin: 0 0 4px; font-size: 24px; }
+.bf-auth-lead { margin: 0 0 20px; color: var(--bf-ink-2); }
+.bf-auth form { display: flex; flex-direction: column; gap: 16px; }
+.bf-auth .bf-btn { height: 36px; width: 100%; }
+.bf-auth .bf-input { box-sizing: border-box; height: 36px; }
+.bf-auth-links { display: flex; flex-direction: column; gap: 6px; margin: 20px 0 0; padding-top: 16px; font-size: 13px; border-top: 1px solid var(--colorNeutralStroke2); }
+.bf-auth-links p { margin: 0; }
+
+/* Validation: the ASP.NET tag helpers emit these class names. */
+.bf-field-error, .field-validation-error { color: var(--colorStatusDangerForeground1); font-size: 12px; }
+.input-validation-error { border-color: var(--colorStatusDangerForeground1); }
+.validation-summary-valid { display: none; }
+.bf-alert, .validation-summary-errors, .alert {
+  padding: 10px 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-left-width: 4px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+.validation-summary-errors, .bf-alert--error, .alert-danger { border-left-color: var(--colorStatusDangerForeground1); background: #fdf3f4; }
+.validation-summary-errors ul { margin: 0; padding-left: 18px; }
+.bf-alert--success, .alert-success { border-left-color: #107c10; background: #f1faf1; }
+.bf-alert--info, .alert-info { border-left-color: var(--colorBrandStroke1); background: var(--colorBrandBackground2); }
+.alert-warning { border-left-color: #bc4b09; background: #fff9f5; }
+.bf-alert p:last-child, .alert p:last-child { margin-bottom: 0; }
+
+/* Fluent message bar: block-level with spacing, and a readable fallback until (or without) JavaScript registers it. */
+fluent-message-bar { display: block; margin-bottom: 16px; }
+fluent-message-bar:not(:defined) { padding: 10px 12px; border: 1px solid var(--colorNeutralStroke2); border-left-width: 4px; border-radius: var(--borderRadiusMedium); background: var(--colorNeutralBackground1); }
+fluent-message-bar:not(:defined)[intent="error"] { border-left-color: var(--colorStatusDangerForeground1); }
+fluent-message-bar:not(:defined)[intent="success"] { border-left-color: #107c10; }
+
+/* Compatibility layer for the Manage pages (Identity default UI markup). */
+.bf-main h1 { font-size: 28px; margin: 0 0 8px; }
+.bf-main h2 { font-size: 20px; margin: 0 0 8px; }
+.bf-main h3 { font-size: 16px; margin: 0 0 8px; }
+.bf-main hr { border: 0; border-top: 1px solid var(--colorNeutralStroke2); margin: 12px 0 20px; }
+
+.row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+.row > * { grid-column: span 12; min-width: 0; }
+@media (min-width: 900px) {
+  .col-md-6, .col-xl-6 { grid-column: span 6; }
+  .col-lg-3 { grid-column: span 3; }
+  .col-lg-9 { grid-column: span 9; }
+}
+
+.form-floating { display: flex; flex-direction: column-reverse; gap: 4px; margin-bottom: 16px; }
+.form-floating > label, .form-label, .control-label { font-size: 13px; font-weight: 600; }
+.form-control {
+  display: block; width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; font: inherit;
+  color: var(--colorNeutralForeground1); background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke1); border-bottom-color: var(--colorNeutralStrokeAccessible);
+  border-radius: var(--borderRadiusMedium);
+}
+.form-control:focus { outline: 2px solid var(--colorBrandStroke1); outline-offset: -1px; }
+.form-control:disabled, .form-control[readonly] { background: var(--colorNeutralBackground3); }
+.form-control::placeholder { color: transparent; }
+.input-group { display: flex; gap: 8px; align-items: flex-start; }
+.input-group > .form-control { flex: 1; }
+.input-group-text { align-self: center; color: var(--bf-ink-2); }
+.form-check-input, .checkbox input { width: 16px; height: 16px; margin-right: 8px; accent-color: var(--colorBrandBackground); vertical-align: middle; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 16px; font: inherit;
+  font-weight: 600; text-decoration: none; cursor: pointer; color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke1); border-radius: var(--borderRadiusMedium);
+}
+.btn:hover { background: var(--colorNeutralBackground3); }
+.btn:focus-visible { outline: 2px solid var(--colorBrandStroke1); outline-offset: 2px; }
+.btn-lg { height: 36px; }
+.btn-primary { color: var(--colorNeutralForegroundOnBrand); background: var(--colorBrandBackground); border-color: transparent; }
+.btn-primary:hover { background: var(--colorBrandBackgroundHover); }
+.btn-danger { color: #fff; background: var(--colorStatusDangerForeground1); border-color: transparent; }
+.btn-danger:hover { background: #8e0b17; }
+.btn-link { background: transparent; border-color: transparent; color: var(--colorBrandForegroundLink); padding: 0; }
+.btn-close { display: none; }
+.w-100 { width: 100%; box-sizing: border-box; }
+.mb-3 { margin-bottom: 16px; }
+.text-danger { color: var(--colorStatusDangerForeground1); }
+.text-success { color: #107c10; }
+.form-horizontal { margin: 0; }
+
+.nav-pills { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nav-pills .nav-link {
+  display: block; padding: 8px 12px; text-decoration: none; color: var(--colorNeutralForeground1);
+  border-radius: var(--borderRadiusMedium);
+}
+.nav-pills .nav-link:hover { background: var(--colorNeutralBackground3); }
+.nav-pills .nav-link.active { color: var(--colorNeutralForegroundOnBrand); background: var(--colorBrandBackground); }
+
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 8px; text-align: left; border-bottom: 1px solid var(--colorNeutralStroke2); }
+.recovery-code { font-family: Consolas, monospace; font-size: 16px; }

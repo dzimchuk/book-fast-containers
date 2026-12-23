@@ -1,26 +1,17 @@
-﻿@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Identity
 @inject SignInManager<User> SignInManager
-@inject UserManager<User> UserManager
 
-<ul class="navbar-nav">
+<nav class="bf-header-actions" aria-label="Account">
 @if (SignInManager.IsSignedIn(User))
 {
-    <li class="nav-item">
-        <a  class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">@User.Identity?.Name</a>
-    </li>
-    <li class="nav-item">
-        <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post" >
-            <button  type="submit" class="nav-link btn btn-link text-dark">Logout</button>
-        </form>
-    </li>
+    <a class="bf-header-link" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage your account">@User.Identity?.Name</a>
+    <form class="bf-inline-form" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
+        <button type="submit" class="bf-btn bf-btn--outline">Sign out</button>
+    </form>
 }
 else
 {
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Register</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Login</a>
-    </li>
+    <a class="bf-header-link" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
+    <a class="bf-btn bf-btn--outline" asp-area="Identity" asp-page="/Account/Register">Sign up</a>
 }
-</ul>
+</nav>

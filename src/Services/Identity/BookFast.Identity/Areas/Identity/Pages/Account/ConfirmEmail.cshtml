@@ -1,0 +1,22 @@
+@page
+@using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal
+@model ConfirmEmailModel
+@{
+    ViewData["Title"] = "Confirm email";
+    var failed = Model.StatusMessage?.StartsWith("Error") ?? false;
+}
+
+<section class="bf-auth">
+    <h1>@ViewData["Title"]</h1>
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <fluent-message-bar intent="@(failed ? "error" : "success")" role="alert">@Model.StatusMessage</fluent-message-bar>
+    }
+    <div class="bf-auth-links">
+        <p><a asp-page="./Login">Sign in</a></p>
+        @if (failed)
+        {
+            <p><a asp-page="./ResendEmailConfirmation">Resend email confirmation</a></p>
+        }
+    </div>
+</section>

@@ -1,0 +1,51 @@
+@page
+@using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal
+@model LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<section class="bf-auth">
+    <h1>@ViewData["Title"]</h1>
+    <p class="bf-auth-lead">Welcome back to BookFast.</p>
+
+    <form id="account" method="post">
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+        <div class="bf-field">
+            <label asp-for="Input.Email">Email</label>
+            <input asp-for="Input.Email" class="bf-input" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+            <span asp-validation-for="Input.Email" class="bf-field-error"></span>
+        </div>
+        <div class="bf-field">
+            <label asp-for="Input.Password">Password</label>
+            <input asp-for="Input.Password" class="bf-input" autocomplete="current-password" aria-required="true" placeholder="Password" />
+            <span asp-validation-for="Input.Password" class="bf-field-error"></span>
+        </div>
+        <label class="bf-check">
+            <input asp-for="Input.RememberMe" />
+            @Html.DisplayNameFor(m => m.Input.RememberMe)
+        </label>
+        <button id="login-submit" type="submit" class="bf-btn bf-btn--primary">Sign in</button>
+    </form>
+
+    <div class="bf-auth-links">
+        <p><a id="forgot-password" asp-page="./ForgotPassword">Forgot your password?</a></p>
+        <p><a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create a new account</a></p>
+        <p><a id="resend-confirmation" asp-page="./ResendEmailConfirmation">Resend email confirmation</a></p>
+    </div>
+
+    @if ((Model.ExternalLogins?.Count ?? 0) > 0)
+    {
+        <form id="external-account" asp-page="./ExternalLogin" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+            <p class="bf-auth-lead">Or use another service.</p>
+            @foreach (var provider in Model.ExternalLogins!)
+            {
+                <button type="submit" class="bf-btn" name="provider" value="@provider.Name" title="Sign in using your @provider.DisplayName account">@provider.DisplayName</button>
+            }
+        </form>
+    }
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

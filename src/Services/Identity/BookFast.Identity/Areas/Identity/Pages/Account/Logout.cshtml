@@ -1,0 +1,22 @@
+@page
+@using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal
+@model LogoutModel
+@{
+    ViewData["Title"] = "Sign out";
+}
+
+<section class="bf-auth">
+    <h1>@ViewData["Title"]</h1>
+    @if (User.Identity!.IsAuthenticated)
+    {
+        <p class="bf-auth-lead">Sign out of your BookFast account on this device?</p>
+        <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
+            <button type="submit" class="bf-btn bf-btn--primary">Sign out</button>
+        </form>
+    }
+    else
+    {
+        <p class="bf-auth-lead">You have successfully signed out.</p>
+        <a class="bf-btn bf-btn--primary" asp-page="./Login">Sign in again</a>
+    }
+</section>

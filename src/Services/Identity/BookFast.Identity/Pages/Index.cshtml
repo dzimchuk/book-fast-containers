@@ -1,10 +1,11 @@
-﻿@page
+@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Your account";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://docs.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="bf-auth">
+    <h1>BookFast accounts</h1>
+    <p class="bf-auth-lead">Sign in or create an account to book stays and manage your properties.</p>
+    <a class="bf-btn bf-btn--primary" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
+</section>

@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Common\BookFast.Common.Api\BookFast.Common.Api.csproj" />
     <ProjectReference Include="..\..\..\Common\BookFast.Common.Presentation\BookFast.Common.Presentation.csproj" />
+    <ProjectReference Include="..\..\..\Web\BookFast.Web.UI\BookFast.Web.UI.csproj" />
     <ProjectReference Include="..\BookFast.Identity.Infrastructure\BookFast.Identity.Infrastructure.csproj" />
   </ItemGroup>
 

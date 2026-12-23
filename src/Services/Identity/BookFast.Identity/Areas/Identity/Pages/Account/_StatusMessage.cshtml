@@ -1,0 +1,6 @@
+@model string
+
+@if (!string.IsNullOrEmpty(Model))
+{
+    <fluent-message-bar intent="@(Model.StartsWith("Error") ? "error" : "success")" role="alert">@Model</fluent-message-bar>
+}
